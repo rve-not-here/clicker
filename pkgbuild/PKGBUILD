@@ -1,13 +1,13 @@
 pkgname=clicker
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="Autoclicker for Hyprland with a global shortcut and a small window"
+pkgdesc="Autoclicker with global shortcuts for Hyprland and X11"
 arch=('x86_64' 'aarch64')
 url="https://github.com/clicker/clicker"
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative')
+depends=('qt6-base' 'qt6-declarative' 'libx11')
 makedepends=('gcc' 'make')
-optdepends=('hyprland: global shortcut and fixed-position support')
+optdepends=('hyprland: Wayland global shortcuts and fixed-position support')
 source=()
 sha256sums=()
 

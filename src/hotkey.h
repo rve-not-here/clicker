@@ -1,14 +1,16 @@
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
-// A keyboard chord that can be handed to Hyprland. Hyprland owns global keys
-// on Wayland, so the app does not listen for the hotkey itself: it registers a
-// binding that runs `clicker --toggle`, and drops it again on exit.
+// A keyboard chord shared by the Hyprland and X11 hotkey backends. The key is
+// stored as an xkb keysym name (for example C, F12, space, or left), which
+// Hyprland binds directly and the X11 backend translates with XStringToKeysym.
 namespace Hotkey {
 
-// Hyprland's modmask bits.
+// These match Hyprland's modmask bits and X11's ShiftMask, ControlMask,
+// Mod1Mask, and Mod4Mask, so both backends can share the stored chord.
 enum Modifier : unsigned {
     Shift = 1,
     Ctrl = 4,

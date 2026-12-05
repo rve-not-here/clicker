@@ -10,7 +10,7 @@ Backend::Backend()
 Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent),
       m_configPath(options.configPath.isEmpty() ? Settings::defaultPath() : options.configPath),
-      m_globalHotkeys(options.globalHotkeys) {
+      m_globalHotkeysEnabled(options.globalHotkeys) {
     m_settings = Settings::load(m_configPath);
 
     if (options.sink) {
@@ -39,12 +39,38 @@ Backend::Backend(const Options &options, QObject *parent)
         setError(tr("Clicking stopped: the virtual mouse is no longer writable."));
     });
 
-    m_hotkey = {m_settings.hotkeyMods, m_settings.hotkeyKey};
-    if (!m_hotkey.usable())
-        m_hotkey = {};
-
-    m_hyprAvailable = m_globalHotkeys && !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
+    m_hyprAvailable = m_globalHotkeysEnabled &&
+                      !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
                       !QStandardPaths::findExecutable("hyprctl").isEmpty();
+
+    if (m_globalHotkeysEnabled) {
+        m_hotkeyService = std::make_unique<GlobalHotkeys>(this);
+        connect(m_hotkeyService.get(), &GlobalHotkeys::triggered, this, &Backend::toggle);
+
+        QString hotkeyError;
+        if (!applyHotkeys(m_settings.hotkeys, &hotkeyError))
+            setError(hotkeyError);
+    }
+
+    m_startTimer.setSingleShot(false);
+    m_startTimer.setInterval(1000);
+    connect(&m_startTimer, &QTimer::timeout, this, [this] {
+        if (!m_starting) {
+            m_startTimer.stop();
+            return;
+        }
+        if (m_countdown > 1) {
+            --m_countdown;
+            emit countdownChanged();
+            return;
+        }
+        m_startTimer.stop();
+        m_starting = false;
+        m_countdown = 0;
+        emit startingChanged();
+        emit countdownChanged();
+        beginRunFromSettings();
+    });
 
     m_positionWatch.setInterval(750);
     connect(&m_positionWatch, &QTimer::timeout, this, [this] {
@@ -52,39 +78,27 @@ Backend::Backend(const Options &options, QObject *parent)
             moveCursorToPosition();
     });
 
-    // Hyprland drops runtime bindings when its config reloads (Omarchy does
-    // that on theme changes), so put ours back when it goes missing.
-    m_hotkeyWatch.setInterval(8000);
-    connect(&m_hotkeyWatch, &QTimer::timeout, this, [this] {
-        if (!m_hyprAvailable || !m_hotkey.usable())
-            return;
-        QByteArray binds;
-        if (!runHypr({"-j", "binds"}, &binds))
-            return;
-        if (!Hotkey::hasBind(binds, m_hotkey, QStringLiteral("Clicker")))
-            registerHotkey(m_hotkey, false);
-    });
-
-    if (m_hyprAvailable) {
-        if (m_hotkey.valid())
-            registerHotkey(m_hotkey, true);
-        m_hotkeyWatch.start();
-    }
+    m_feedbackTimer.setSingleShot(true);
+    m_feedbackTimer.setInterval(2500);
+    connect(&m_feedbackTimer, &QTimer::timeout, this, [this] { setFeedback({}); });
 }
 
 Backend::~Backend() {
-    m_hotkeyWatch.stop();
+    m_startTimer.stop();
+    m_feedbackTimer.stop();
     m_positionWatch.stop();
     if (m_loop)
         m_loop->end();
-    if (m_hyprAvailable && m_hotkey.valid())
-        unbindHotkey(m_hotkey);
+    m_hotkeyService.reset();
 }
 
-void Backend::save() {
+bool Backend::save() {
     QString error;
-    if (!m_settings.save(m_configPath, &error))
+    if (!m_settings.save(m_configPath, &error)) {
         setError(tr("Could not save settings: %1").arg(error));
+        return false;
+    }
+    return true;
 }
 
 void Backend::setError(const QString &text) {
@@ -96,6 +110,46 @@ void Backend::setError(const QString &text) {
 
 void Backend::clearError() {
     setError({});
+}
+
+void Backend::setFeedback(const QString &text) {
+    if (m_feedback == text)
+        return;
+    m_feedback = text;
+    emit feedbackChanged();
+    if (text.isEmpty())
+        m_feedbackTimer.stop();
+    else
+        m_feedbackTimer.start();
+}
+
+QVariantList Backend::bindings() const {
+    QVariantList list;
+    for (const Hotkey::Key &key : m_settings.hotkeys) {
+        QVariantMap item;
+        item.insert(QStringLiteral("label"), key.valid() ? Hotkey::label(key) : QString());
+        item.insert(QStringLiteral("set"), key.valid());
+        list.append(item);
+    }
+    return list;
+}
+
+bool Backend::hotkeysSupported() const {
+    return m_hotkeyService && m_hotkeyService->available();
+}
+
+QString Backend::hotkeyBackend() const {
+    return m_hotkeyService ? m_hotkeyService->description() : QString();
+}
+
+bool Backend::applyHotkeys(const QList<Hotkey::Key> &keys, QString *error) {
+    QList<Hotkey::Key> usable;
+    for (const Hotkey::Key &key : keys)
+        if (key.valid())
+            usable.append(key);
+    if (!m_hotkeyService)
+        return true;
+    return m_hotkeyService->apply(usable, error);
 }
 
 void Backend::beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit) {
@@ -126,14 +180,40 @@ void Backend::updateLive() {
                       m_settings.doubleClick, m_settings.limit);
 }
 
-void Backend::start() {
-    if (m_clicking)
-        return;
+void Backend::beginRunFromSettings() {
     beginRun(m_settings.interval, m_settings.jitter, buttonFromName(m_settings.button),
              m_settings.doubleClick, m_settings.limit);
 }
 
+void Backend::start() {
+    if (m_clicking || m_starting)
+        return;
+
+    // Give the user time to move to the target window or position. The
+    // countdown is cancellable, and the click limit starts only once clicking
+    // really begins.
+    if (m_settings.delay > 0) {
+        m_starting = true;
+        m_countdown = m_settings.delay;
+        emit startingChanged();
+        emit countdownChanged();
+        m_startTimer.start();
+        return;
+    }
+
+    beginRunFromSettings();
+}
+
 void Backend::stop() {
+    if (m_starting) {
+        m_startTimer.stop();
+        m_starting = false;
+        m_countdown = 0;
+        emit startingChanged();
+        emit countdownChanged();
+        return;
+    }
+
     if (!m_clicking)
         return;
     m_positionWatch.stop();
@@ -143,7 +223,7 @@ void Backend::stop() {
 }
 
 void Backend::toggle() {
-    if (m_clicking)
+    if (m_clicking || m_starting)
         stop();
     else
         start();
@@ -202,6 +282,15 @@ void Backend::setLimit(int value) {
     save();
     emit limitChanged();
     updateLive();
+}
+
+void Backend::setDelay(int value) {
+    value = qBound(0, value, 60);
+    if (value == m_settings.delay)
+        return;
+    m_settings.delay = value;
+    save();
+    emit delayChanged();
 }
 
 void Backend::setFixedPosition(bool value) {
@@ -302,47 +391,42 @@ bool Backend::runHypr(const QStringList &arguments, QByteArray *output, QString 
     return true;
 }
 
-bool Backend::registerHotkey(const Hotkey::Key &key, bool report) {
-    QByteArray binds;
+int Backend::addBinding() {
+    if (m_settings.hotkeys.size() >= 3) {
+        setError(tr("You can add up to 3 shortcuts."));
+        return -1;
+    }
+    m_settings.hotkeys.append(Hotkey::Key{});
+    if (save())
+        clearError();
+    emit bindingsChanged();
+    return m_settings.hotkeys.size() - 1;
+}
+
+void Backend::removeBinding(int index) {
+    if (index < 0 || index >= m_settings.hotkeys.size())
+        return;
+
+    QList<Hotkey::Key> next = m_settings.hotkeys;
+    next.removeAt(index);
     QString error;
-    if (!runHypr({"-j", "binds"}, &binds, &error)) {
-        if (report)
-            setError(tr("Could not ask Hyprland for its shortcuts: %1").arg(error));
-        return false;
+    if (!applyHotkeys(next, &error)) {
+        setError(error);
+        return;
     }
 
-    if (Hotkey::hasBind(binds, key, QStringLiteral("Clicker")))
-        return true;
-
-    const QString conflict = Hotkey::conflict(binds, key);
-    if (!conflict.isEmpty()) {
-        if (report)
-            setError(tr("%1 is already bound to %2 in Hyprland.").arg(Hotkey::label(key), conflict));
-        return false;
+    m_settings.hotkeys = next;
+    if (save()) {
+        clearError();
+        setFeedback(tr("Binding removed."));
     }
-
-    const QString code = Hotkey::bindCode(key, QCoreApplication::applicationFilePath(),
-                                          {QStringLiteral("--toggle")}, QStringLiteral("Clicker"));
-    if (!runHypr({"eval", code}, nullptr, &error)) {
-        if (report)
-            setError(tr("Hyprland did not accept the shortcut: %1").arg(error));
-        return false;
-    }
-    return true;
+    emit bindingsChanged();
 }
 
-void Backend::unbindHotkey(const Hotkey::Key &key) {
-    if (!m_hyprAvailable || !key.valid())
-        return;
-    QByteArray binds;
-    if (!runHypr({"-j", "binds"}, &binds))
-        return;
-    if (!Hotkey::hasBind(binds, key, QStringLiteral("Clicker")))
-        return;
-    runHypr({"eval", Hotkey::unbindCode(key)});
-}
+bool Backend::setBindingKey(int index, int key, int modifiers) {
+    if (index < 0 || index >= m_settings.hotkeys.size())
+        return false;
 
-bool Backend::setHotkey(int key, int modifiers) {
     const Hotkey::Key candidate = Hotkey::fromQt(key, modifiers);
     if (!candidate.valid()) {
         setError(tr("That key cannot be used in a shortcut."));
@@ -352,46 +436,47 @@ bool Backend::setHotkey(int key, int modifiers) {
         setError(tr("Add Ctrl, Alt, or Super to the shortcut."));
         return false;
     }
-    if (!m_hyprAvailable) {
-        setError(tr("Global shortcuts need Hyprland."));
-        return false;
-    }
 
-    if (candidate == m_hotkey) {
-        if (registerHotkey(candidate, true)) {
-            clearError();
-            return true;
+    for (int i = 0; i < m_settings.hotkeys.size(); ++i) {
+        if (i == index)
+            continue;
+        const Hotkey::Key &other = m_settings.hotkeys[i];
+        if (other.valid() && other.mods == candidate.mods &&
+            other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+            setError(tr("%1 is already used by another binding.").arg(Hotkey::label(candidate)));
+            return false;
         }
+    }
+
+    QList<Hotkey::Key> next = m_settings.hotkeys;
+    next[index] = candidate;
+    QString error;
+    if (!applyHotkeys(next, &error)) {
+        setError(error);
         return false;
     }
 
-    // Free the old chord first so the same key never ends up bound twice.
-    const Hotkey::Key previous = m_hotkey;
-    if (previous.valid())
-        unbindHotkey(previous);
-
-    if (!registerHotkey(candidate, true)) {
-        if (previous.valid())
-            registerHotkey(previous, false);
-        return false;
+    m_settings.hotkeys = next;
+    if (save()) {
+        clearError();
+        setFeedback(tr("Shortcut saved."));
     }
-
-    m_hotkey = candidate;
-    m_settings.hotkeyMods = candidate.mods;
-    m_settings.hotkeyKey = candidate.key;
-    save();
-    emit hotkeyChanged();
-    clearError();
+    emit bindingsChanged();
     return true;
 }
 
-void Backend::clearHotkey() {
-    if (m_hotkey.valid())
-        unbindHotkey(m_hotkey);
-    m_hotkey = {};
-    m_settings.hotkeyMods = 0;
-    m_settings.hotkeyKey.clear();
-    save();
-    emit hotkeyChanged();
-    clearError();
+void Backend::resetBindings() {
+    const QList<Hotkey::Key> defaults = Settings().hotkeys;
+    QString error;
+    if (!applyHotkeys(defaults, &error)) {
+        setError(error);
+        return;
+    }
+
+    m_settings.hotkeys = defaults;
+    if (save()) {
+        clearError();
+        setFeedback(tr("Shortcuts reset to default."));
+    }
+    emit bindingsChanged();
 }

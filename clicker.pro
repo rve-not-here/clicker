@@ -4,9 +4,15 @@ CONFIG += c++17 release
 TARGET = clicker
 TEMPLATE = app
 
+unix:packagesExist(x11) {
+    DEFINES += HAVE_X11
+    LIBS += -lX11
+}
+
 HEADERS += \
     src/backend.h \
     src/clickloop.h \
+    src/globalhotkeys.h \
     src/hotkey.h \
     src/settings.h \
     src/theme.h \
@@ -16,6 +22,7 @@ SOURCES += \
     src/main.cpp \
     src/backend.cpp \
     src/clickloop.cpp \
+    src/globalhotkeys.cpp \
     src/hotkey.cpp \
     src/settings.cpp \
     src/theme.cpp \

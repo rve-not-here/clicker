@@ -6,9 +6,9 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     width: 460
-    height: 630
+    height: 730
     minimumWidth: 420
-    minimumHeight: 560
+    minimumHeight: 605
     visible: true
     title: qsTr("Clicker")
     color: "#0e0e10"
@@ -24,13 +24,22 @@ ApplicationWindow {
     readonly property color muted: "#9d9da6"
 
     property bool capturing: false
+    property int captureIndex: -1
     property bool helpVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
-                                || limitField.activeFocus || xField.activeFocus || yField.activeFocus
-
-    function beginCapture() {
+                                || limitField.activeFocus || delayField.activeFocus
+                                || xField.activeFocus || yField.activeFocus
+    readonly property bool busy: backend.clicking || backend.starting
+    function beginCapture(index) {
+        captureIndex = index
         backend.clearError()
         capturing = true
+    }
+
+    function cancelCapture() {
+        capturing = false
+        captureIndex = -1
+        backend.clearError()
     }
 
     function handleCaptureKey(event) {
@@ -39,8 +48,7 @@ ApplicationWindow {
             return
         }
         if (event.key === Qt.Key_Escape) {
-            capturing = false
-            backend.clearError()
+            cancelCapture()
             event.accepted = true
             return
         }
@@ -51,8 +59,10 @@ ApplicationWindow {
             event.accepted = true
             return
         }
-        if (backend.setHotkey(event.key, event.modifiers))
+        if (backend.setBindingKey(captureIndex, event.key, event.modifiers)) {
             capturing = false
+            captureIndex = -1
+        }
         event.accepted = true
     }
 
@@ -156,372 +166,481 @@ ApplicationWindow {
         context: Qt.ApplicationShortcut
         enabled: win.capturing || win.helpVisible
         onActivated: {
-            win.capturing = false
+            win.cancelCapture()
             win.helpVisible = false
-            backend.clearError()
         }
     }
 
-    ColumnLayout {
+    // The window is often tiled smaller than its preferred height, so let the
+    // whole page scroll rather than clip the footer and the settings card.
+    Flickable {
+        id: page
+        anchors.left: parent.left
+        anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.topMargin: 24
-        anchors.bottomMargin: 24
-        width: Math.min(parent.width - 48, 600)
-        spacing: 12
+        anchors.margins: 20
+        contentWidth: width
+        contentHeight: Math.max(height, pageContent.implicitHeight)
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        RowLayout {
-            Layout.fillWidth: true
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            Label {
-                text: qsTr("Clicker")
-                color: win.fg
-                font.pixelSize: 22
-                font.weight: Font.DemiBold
-            }
-            Item { Layout.fillWidth: true }
-
-            Rectangle {
-                implicitWidth: statusRow.implicitWidth + 22
-                implicitHeight: 26
-                radius: Math.min(4, theme.radius)
-                color: backend.clicking ? "#17251a" : win.surface
-                border.width: 1
-                border.color: backend.clicking ? "#3f8f4f" : win.line
-
-                RowLayout {
-                    id: statusRow
-                    anchors.centerIn: parent
-                    spacing: 7
-
-                    Rectangle {
-                        width: 7
-                        height: 7
-                        radius: 3.5
-                        color: backend.clicking ? "#5bd66f" : win.muted
-                    }
-                    Label {
-                        text: backend.clicking ? qsTr("Running") : qsTr("Idle")
-                        color: backend.clicking ? "#8fe39a" : win.muted
-                        font.pixelSize: 12
-                    }
-                }
-            }
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            visible: backend.error.length > 0
-            implicitHeight: errorLabel.implicitHeight + 22
-            color: "#291416"
-            radius: Math.min(4, theme.radius)
-            border.width: 1
-            border.color: "#5a2629"
+        ColumnLayout {
+            id: pageContent
+            x: (page.width - width) / 2
+            y: Math.max(0, (page.height - implicitHeight) / 2)
+            width: Math.min(page.width - 48, 600)
+            spacing: 12
 
             RowLayout {
-                anchors.fill: parent
-                anchors.margins: 11
-                spacing: 8
+                Layout.fillWidth: true
 
                 Label {
-                    id: errorLabel
-                    text: backend.error
-                    color: "#ffb4b4"
-                    font.pixelSize: 12
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
+                    text: qsTr("Clicker")
+                    color: win.fg
+                    font.pixelSize: 22
+                    font.weight: Font.DemiBold
                 }
-                Button {
-                    text: qsTr("Dismiss")
-                    flat: true
-                    focusPolicy: Qt.NoFocus
-                    font.pixelSize: 11
-                    onClicked: backend.clearError()
+                Item { Layout.fillWidth: true }
+
+                Rectangle {
+                    implicitWidth: statusRow.implicitWidth + 22
+                    implicitHeight: 26
+                    radius: Math.min(4, theme.radius)
+                    color: backend.clicking ? "#17251a" : backend.starting ? "#2a2412" : win.surface
+                    border.width: 1
+                    border.color: backend.clicking ? "#3f8f4f" : backend.starting ? "#8a7420" : win.line
+
+                    RowLayout {
+                        id: statusRow
+                        anchors.centerIn: parent
+                        spacing: 7
+
+                        Rectangle {
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            color: backend.clicking ? "#5bd66f" : backend.starting ? theme.accent : win.muted
+                        }
+                        Label {
+                            text: backend.clicking ? qsTr("Running")
+                                  : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
+                                                     : qsTr("Idle")
+                            color: backend.clicking ? "#8fe39a" : backend.starting ? theme.accent : win.muted
+                            font.pixelSize: 12
+                        }
+                    }
                 }
             }
-        }
 
-        Button {
-            id: startButton
-            Layout.fillWidth: true
-            Layout.preferredHeight: 72
-            focusPolicy: Qt.NoFocus
-            onClicked: backend.toggle()
+            Rectangle {
+                Layout.fillWidth: true
+                visible: backend.error.length > 0
+                implicitHeight: errorLabel.implicitHeight + 22
+                color: "#291416"
+                radius: Math.min(4, theme.radius)
+                border.width: 1
+                border.color: "#5a2629"
 
-            background: Rectangle {
-                radius: Math.min(6, theme.radius)
-                color: backend.clicking ? "transparent" : theme.accent
-                border.width: backend.clicking ? 2 : 0
-                border.color: theme.accent
-            }
-
-            contentItem: Item {
                 RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 10
+                    anchors.fill: parent
+                    anchors.margins: 11
+                    spacing: 8
 
-                    Rectangle {
-                        visible: backend.clicking
-                        width: 12
-                        height: 12
-                        radius: 2
-                        color: theme.accent
-                    }
-                    Text {
-                        text: backend.clicking ? qsTr("Stop") : qsTr("Start")
-                        color: backend.clicking ? theme.accent : theme.accentForeground
-                        font.pixelSize: 20
-                        font.weight: Font.DemiBold
-                    }
-                }
-            }
-        }
-
-        Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: qsTr("%n clicks", "", backend.clicks)
-            color: backend.clicks > 0 ? win.fg : win.muted
-            font.pixelSize: 13
-        }
-
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.topMargin: 2
-            implicitHeight: settingsColumn.implicitHeight + 32
-            color: win.surface
-            radius: Math.min(6, theme.radius)
-            border.width: 1
-            border.color: win.line
-
-            GridLayout {
-                id: settingsColumn
-                anchors.fill: parent
-                anchors.margins: 16
-                columns: 2
-                rowSpacing: 11
-                columnSpacing: 12
-
-                Label {
-                    text: qsTr("Interval")
-                    color: win.muted
-                    font.pixelSize: 13
-                    Layout.preferredWidth: 76
-                }
-                RowLayout {
-                    spacing: 6
-                    Layout.fillWidth: true
-
-                    NumberField {
-                        id: intervalField
-                        value: backend.interval
-                        from: 1
-                        to: 60000
-                        onCommitted: backend.setInterval(amount)
-                    }
-                    Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
-                    Item { Layout.fillWidth: true }
                     Label {
-                        text: "±"
+                        id: errorLabel
+                        text: backend.error
+                        color: "#ffb4b4"
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    Button {
+                        text: qsTr("Dismiss")
+                        flat: true
+                        focusPolicy: Qt.NoFocus
+                        font.pixelSize: 11
+                        onClicked: backend.clearError()
+                    }
+                }
+            }
+
+            Button {
+                id: startButton
+                Layout.fillWidth: true
+                Layout.preferredHeight: 72
+                focusPolicy: Qt.NoFocus
+                onClicked: backend.toggle()
+
+                background: Rectangle {
+                    radius: Math.min(6, theme.radius)
+                    color: win.busy ? "transparent" : theme.accent
+                    border.width: win.busy ? 2 : 0
+                    border.color: theme.accent
+                }
+
+                contentItem: Item {
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 10
+
+                        Rectangle {
+                            visible: backend.clicking
+                            width: 12
+                            height: 12
+                            radius: 2
+                            color: theme.accent
+                        }
+                        Text {
+                            text: backend.clicking ? qsTr("Stop")
+                                  : backend.starting ? qsTr("Cancel")
+                                                     : qsTr("Start")
+                            color: win.busy ? theme.accent : theme.accentForeground
+                            font.pixelSize: 20
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                }
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("%n clicks", "", backend.clicks)
+                color: backend.clicks > 0 ? win.fg : win.muted
+                font.pixelSize: 13
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                implicitHeight: settingsColumn.implicitHeight + 32
+                color: win.surface
+                radius: Math.min(6, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                GridLayout {
+                    id: settingsColumn
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    columns: 2
+                    rowSpacing: 11
+                    columnSpacing: 12
+
+                    Label {
+                        text: qsTr("Interval")
                         color: win.muted
                         font.pixelSize: 13
-                        ToolTip.visible: jitterHover.hovered
-                        ToolTip.text: qsTr("Random extra delay")
-                        HoverHandler { id: jitterHover }
+                        Layout.preferredWidth: 76
                     }
-                    NumberField {
-                        id: jitterField
-                        value: backend.jitter
-                        from: 0
-                        to: 60000
-                        onCommitted: backend.setJitter(amount)
-                    }
-                    Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
-                }
-
-                Label {
-                    text: qsTr("Button")
-                    color: win.muted
-                    font.pixelSize: 13
-                }
-                RowLayout {
-                    spacing: 6
-                    Layout.fillWidth: true
-
-                    ButtonGroup { id: buttonsGroup }
-
-                    ChoiceButton {
-                        text: qsTr("Left")
-                        checked: backend.button === "left"
-                        ButtonGroup.group: buttonsGroup
-                        onClicked: backend.setButton("left")
-                    }
-                    ChoiceButton {
-                        text: qsTr("Right")
-                        checked: backend.button === "right"
-                        ButtonGroup.group: buttonsGroup
-                        onClicked: backend.setButton("right")
-                    }
-                    ChoiceButton {
-                        text: qsTr("Middle")
-                        checked: backend.button === "middle"
-                        ButtonGroup.group: buttonsGroup
-                        onClicked: backend.setButton("middle")
-                    }
-                    Item { Layout.fillWidth: true }
-                }
-
-                Label {
-                    text: qsTr("Limit")
-                    color: win.muted
-                    font.pixelSize: 13
-                }
-                RowLayout {
-                    spacing: 6
-                    Layout.fillWidth: true
-
-                    NumberField {
-                        id: limitField
-                        value: backend.limit
-                        from: 0
-                        to: 1000000
-                        onCommitted: backend.setLimit(amount)
-                    }
-                    Label {
-                        text: qsTr("0 = no limit")
-                        color: win.muted
-                        font.pixelSize: 11
-                    }
-                    Item { Layout.fillWidth: true }
-                    CheckBox {
-                        id: doubleClickBox
-                        text: qsTr("Double click")
-                        checked: backend.doubleClick
-                        focusPolicy: Qt.NoFocus
-                        padding: 0
+                    RowLayout {
                         spacing: 6
-                        font.pixelSize: 12
-                        onToggled: backend.setDoubleClick(checked)
-                        contentItem: Text {
-                            text: doubleClickBox.text
-                            color: win.fg
-                            font.pixelSize: 12
-                            leftPadding: doubleClickBox.indicator.width + doubleClickBox.spacing
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                }
-
-                Label {
-                    text: qsTr("Position")
-                    color: win.muted
-                    font.pixelSize: 13
-                }
-                RowLayout {
-                    spacing: 6
-                    Layout.fillWidth: true
-
-                    CheckBox {
-                        id: fixedPositionBox
-                        text: qsTr("Fixed")
-                        checked: backend.fixedPosition
-                        focusPolicy: Qt.NoFocus
-                        padding: 0
-                        spacing: 6
-                        font.pixelSize: 12
-                        onToggled: backend.setFixedPosition(checked)
-                        contentItem: Text {
-                            text: fixedPositionBox.text
-                            color: win.fg
-                            font.pixelSize: 12
-                            leftPadding: fixedPositionBox.indicator.width + fixedPositionBox.spacing
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                    NumberField {
-                        id: xField
-                        value: backend.positionX
-                        from: -100000
-                        to: 100000
-                        enabled: backend.fixedPosition
-                        opacity: backend.fixedPosition ? 1 : 0.45
-                        onCommitted: backend.setPosition(amount, backend.positionY)
-                    }
-                    NumberField {
-                        id: yField
-                        value: backend.positionY
-                        from: -100000
-                        to: 100000
-                        enabled: backend.fixedPosition
-                        opacity: backend.fixedPosition ? 1 : 0.45
-                        onCommitted: backend.setPosition(backend.positionX, amount)
-                    }
-                    Item { Layout.fillWidth: true }
-                    TextButton {
-                        text: qsTr("Use current")
-                        enabled: backend.fixedPosition && backend.hyprAvailable
-                        onClicked: backend.captureCursor()
-                    }
-                }
-
-                Label {
-                    text: qsTr("Hotkey")
-                    color: win.muted
-                    font.pixelSize: 13
-                }
-                RowLayout {
-                    spacing: 8
-                    Layout.fillWidth: true
-
-                    Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 38
-                        color: win.inset
-                        radius: Math.min(4, theme.radius)
-                        border.width: 1
-                        border.color: hotkeyMouse.containsMouse ? theme.accent : win.line
+
+                        NumberField {
+                            id: intervalField
+                            value: backend.interval
+                            from: 1
+                            to: 60000
+                            onCommitted: backend.setInterval(amount)
+                        }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: "±"
+                            color: win.muted
+                            font.pixelSize: 13
+                            ToolTip.visible: jitterHover.hovered
+                            ToolTip.text: qsTr("Random extra delay")
+                            HoverHandler { id: jitterHover }
+                        }
+                        NumberField {
+                            id: jitterField
+                            value: backend.jitter
+                            from: 0
+                            to: 60000
+                            onCommitted: backend.setJitter(amount)
+                        }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
+                    }
+
+                    Label {
+                        text: qsTr("Button")
+                        color: win.muted
+                        font.pixelSize: 13
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Layout.fillWidth: true
+
+                        ButtonGroup { id: buttonsGroup }
+
+                        ChoiceButton {
+                            text: qsTr("Left")
+                            checked: backend.button === "left"
+                            ButtonGroup.group: buttonsGroup
+                            onClicked: backend.setButton("left")
+                        }
+                        ChoiceButton {
+                            text: qsTr("Right")
+                            checked: backend.button === "right"
+                            ButtonGroup.group: buttonsGroup
+                            onClicked: backend.setButton("right")
+                        }
+                        ChoiceButton {
+                            text: qsTr("Middle")
+                            checked: backend.button === "middle"
+                            ButtonGroup.group: buttonsGroup
+                            onClicked: backend.setButton("middle")
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Label {
+                        text: qsTr("Limit")
+                        color: win.muted
+                        font.pixelSize: 13
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Layout.fillWidth: true
+
+                        NumberField {
+                            id: limitField
+                            value: backend.limit
+                            from: 0
+                            to: 1000000
+                            onCommitted: backend.setLimit(amount)
+                        }
+                        Label {
+                            text: qsTr("0 = no limit")
+                            color: win.muted
+                            font.pixelSize: 11
+                        }
+                        Item { Layout.fillWidth: true }
+                        CheckBox {
+                            id: doubleClickBox
+                            text: qsTr("Double click")
+                            checked: backend.doubleClick
+                            focusPolicy: Qt.NoFocus
+                            padding: 0
+                            spacing: 6
+                            font.pixelSize: 12
+                            onToggled: backend.setDoubleClick(checked)
+                            contentItem: Text {
+                                text: doubleClickBox.text
+                                color: win.fg
+                                font.pixelSize: 12
+                                leftPadding: doubleClickBox.indicator.width + doubleClickBox.spacing
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+
+                    Label {
+                        text: qsTr("Delay")
+                        color: win.muted
+                        font.pixelSize: 13
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Layout.fillWidth: true
+
+                        NumberField {
+                            id: delayField
+                            value: backend.delay
+                            from: 0
+                            to: 60
+                            onCommitted: backend.setDelay(amount)
+                        }
+                        Label { text: qsTr("s"); color: win.muted; font.pixelSize: 12 }
+                        Label {
+                            text: qsTr("0 = start now")
+                            color: win.muted
+                            font.pixelSize: 11
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Label {
+                        text: qsTr("Position")
+                        color: win.muted
+                        font.pixelSize: 13
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Layout.fillWidth: true
+
+                        CheckBox {
+                            id: fixedPositionBox
+                            text: qsTr("Fixed")
+                            checked: backend.fixedPosition
+                            focusPolicy: Qt.NoFocus
+                            padding: 0
+                            spacing: 6
+                            font.pixelSize: 12
+                            onToggled: backend.setFixedPosition(checked)
+                            contentItem: Text {
+                                text: fixedPositionBox.text
+                                color: win.fg
+                                font.pixelSize: 12
+                                leftPadding: fixedPositionBox.indicator.width + fixedPositionBox.spacing
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                        NumberField {
+                            id: xField
+                            value: backend.positionX
+                            from: -100000
+                            to: 100000
+                            enabled: backend.fixedPosition
+                            opacity: backend.fixedPosition ? 1 : 0.45
+                            onCommitted: backend.setPosition(amount, backend.positionY)
+                        }
+                        NumberField {
+                            id: yField
+                            value: backend.positionY
+                            from: -100000
+                            to: 100000
+                            enabled: backend.fixedPosition
+                            opacity: backend.fixedPosition ? 1 : 0.45
+                            onCommitted: backend.setPosition(backend.positionX, amount)
+                        }
+                        Item { Layout.fillWidth: true }
+                        TextButton {
+                            text: qsTr("Use current")
+                            enabled: backend.fixedPosition && backend.hyprAvailable
+                            onClicked: backend.captureCursor()
+                        }
+                    }
+
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: bindingsColumn.implicitHeight + 32
+                color: win.surface
+                radius: Math.min(6, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: bindingsColumn
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 9
+
+                    RowLayout {
+                        Layout.fillWidth: true
 
                         Label {
-                            anchors.centerIn: parent
-                            text: backend.hasHotkey ? backend.hotkeyText : qsTr("Click to set a shortcut")
-                            color: backend.hasHotkey ? win.fg : win.muted
-                            font.pixelSize: 13
+                            text: qsTr("Custom Key Bindings")
+                            color: win.fg
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
                         }
-                        MouseArea {
-                            id: hotkeyMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: win.beginCapture()
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: backend.hotkeysSupported ? backend.hotkeyBackend
+                                                           : qsTr("Unavailable")
+                            color: win.muted
+                            font.pixelSize: 11
                         }
                     }
-                    TextButton {
-                        text: qsTr("Clear")
-                        enabled: backend.hasHotkey
-                        onClicked: backend.clearHotkey()
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Any of these shortcuts starts or stops clicking.")
+                        color: win.muted
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Repeater {
+                        model: backend.bindings
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 34
+                                color: win.inset
+                                radius: Math.min(4, theme.radius)
+                                border.width: 1
+                                border.color: win.capturing && win.captureIndex === index
+                                              ? theme.accent : win.line
+
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 10
+                                    text: modelData.set ? modelData.label : qsTr("Not set")
+                                    color: modelData.set ? win.fg : win.muted
+                                    font.pixelSize: 12
+                                }
+                            }
+                            TextButton {
+                                text: qsTr("Set Key")
+                                onClicked: win.beginCapture(index)
+                            }
+                            TextButton {
+                                text: qsTr("Remove")
+                                onClicked: backend.removeBinding(index)
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.feedback.length > 0
+                        text: backend.feedback
+                        color: "#8fe39a"
+                        font.pixelSize: 11
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        TextButton {
+                            text: qsTr("Add Binding")
+                            enabled: backend.bindings.length < 3
+                            onClicked: {
+                                var index = backend.addBinding()
+                                if (index >= 0)
+                                    win.beginCapture(index)
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        TextButton {
+                            text: qsTr("Reset to Default")
+                            onClicked: backend.resetBindings()
+                        }
                     }
                 }
             }
-        }
 
-        Label {
-            Layout.fillWidth: true
-            visible: !backend.hyprAvailable
-            text: qsTr("Global shortcuts need Hyprland. The Start button still works.")
-            color: win.muted
-            font.pixelSize: 11
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignHCenter
-        }
+            Label {
+                Layout.fillWidth: true
+                visible: !backend.hotkeysSupported
+                text: qsTr("Global shortcuts are not available in this session. Use the Start button, or bind clicker --toggle in your desktop's shortcut settings.")
+                color: win.muted
+                font.pixelSize: 11
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
 
-        Item { Layout.fillHeight: true }
-
-        Label {
-            Layout.fillWidth: true
-            text: qsTr("Space start · Q quit · ? help")
-            color: win.muted
-            font.pixelSize: 11
-            horizontalAlignment: Text.AlignHCenter
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Space start · Q quit · ? help")
+                color: win.muted
+                font.pixelSize: 11
+                horizontalAlignment: Text.AlignHCenter
+            }
         }
     }
 
@@ -539,10 +658,7 @@ ApplicationWindow {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: {
-                win.capturing = false
-                backend.clearError()
-            }
+            onClicked: win.cancelCapture()
         }
 
         ColumnLayout {
@@ -550,6 +666,14 @@ ApplicationWindow {
             width: parent.width - 96
             spacing: 14
 
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: win.captureIndex >= 0
+                text: qsTr("Shortcut %1").arg(win.captureIndex + 1)
+                color: theme.accent
+                font.pixelSize: 12
+            }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
@@ -636,7 +760,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 Layout.topMargin: 8
-                text: qsTr("Click the Hotkey field to bind a shortcut that works from any app.")
+                text: qsTr("Use Custom Key Bindings to add up to three shortcuts that work from any app.")
                 color: win.muted
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap

@@ -8,6 +8,7 @@
 #include <QLocalSocket>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QQuickStyle>
@@ -68,7 +69,7 @@ void printUsage() {
         << "  --toggle   start clicking, or stop if already clicking\n"
         << "  --start    start clicking\n"
         << "  --stop     stop clicking\n"
-        << "  --show     open the window of a running instance\n"
+        << "  --show     open the window, launching it if needed\n"
         << "  --status   print the running instance's state as JSON\n"
         << "  --help     show this help\n"
         << "  --version  show the version\n";
@@ -106,13 +107,17 @@ int main(int argc, char *argv[]) {
 
     // Control commands must work without a display, so they get a plain
     // QCoreApplication and never load QML.
-    for (const char *name : {"--toggle", "--start", "--stop", "--show"}) {
+    for (const char *name : {"--toggle", "--start", "--stop"}) {
         const QString command = QString::fromLatin1(name);
         if (!arguments.contains(command))
             continue;
         QCoreApplication app(argc, argv);
         app.setApplicationName(QStringLiteral("clicker"));
-        sendCommand(command.mid(2));
+        if (!sendCommand(command.mid(2))) {
+            QTextStream error(stderr);
+            error << "clicker: no running instance (start the window first)\n";
+            return 1;
+        }
         return 0;
     }
 
@@ -124,7 +129,8 @@ int main(int argc, char *argv[]) {
 
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
-    // A second launch just brings the window back.
+    // A second launch just brings the window back. --show also lands here,
+    // so it opens the window when no instance is running.
     if (sendCommand(QStringLiteral("show")))
         return 0;
 
@@ -185,8 +191,20 @@ int main(int argc, char *argv[]) {
                     QJsonObject status;
                     status.insert(QStringLiteral("running"), true);
                     status.insert(QStringLiteral("clicking"), backend.clicking());
+                    status.insert(QStringLiteral("starting"), backend.starting());
+                    status.insert(QStringLiteral("countdown"), backend.countdown());
+                    status.insert(QStringLiteral("delay"), backend.delay());
                     status.insert(QStringLiteral("clicks"), backend.clicks());
-                    status.insert(QStringLiteral("hotkey"), backend.hotkeyText());
+                    QJsonArray hotkeys;
+                    for (const QVariant &value : backend.bindings()) {
+                        const QVariantMap binding = value.toMap();
+                        if (binding.value(QStringLiteral("set")).toBool())
+                            hotkeys.append(binding.value(QStringLiteral("label")).toString());
+                    }
+                    status.insert(QStringLiteral("hotkeys"), hotkeys);
+                    if (!hotkeys.isEmpty())
+                        status.insert(QStringLiteral("hotkey"), hotkeys.first());
+                    status.insert(QStringLiteral("hotkeyBackend"), backend.hotkeyBackend());
                     status.insert(QStringLiteral("hyprland"), backend.hyprAvailable());
                     status.insert(QStringLiteral("error"), backend.error());
                     socket->write(QJsonDocument(status).toJson(QJsonDocument::Compact));
@@ -200,5 +218,3 @@ int main(int argc, char *argv[]) {
 
     return app.exec();
 }
-
-#include <QGuiApplication>

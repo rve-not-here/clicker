@@ -133,11 +133,12 @@ private slots:
         settings.button = "right";
         settings.doubleClick = true;
         settings.limit = 12;
+        settings.delay = 3;
         settings.fixedPosition = true;
         settings.x = 300;
         settings.y = -20;
-        settings.hotkeyMods = Hotkey::Super | Hotkey::Shift;
-        settings.hotkeyKey = "C";
+        settings.hotkeys = {{Hotkey::Super | Hotkey::Shift, QStringLiteral("C")},
+                            {Hotkey::Ctrl | Hotkey::Alt, QStringLiteral("F12")}};
 
         QString error;
         QVERIFY2(settings.save(path, &error), qPrintable(error));
@@ -148,11 +149,15 @@ private slots:
         QCOMPARE(loaded.button, QStringLiteral("right"));
         QVERIFY(loaded.doubleClick);
         QCOMPARE(loaded.limit, 12);
+        QCOMPARE(loaded.delay, 3);
         QVERIFY(loaded.fixedPosition);
         QCOMPARE(loaded.x, 300);
         QCOMPARE(loaded.y, -20);
-        QCOMPARE(loaded.hotkeyMods, unsigned(Hotkey::Super | Hotkey::Shift));
-        QCOMPARE(loaded.hotkeyKey, QStringLiteral("C"));
+        QCOMPARE(loaded.hotkeys.size(), 2);
+        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
+        QCOMPARE(loaded.hotkeys[1].mods, unsigned(Hotkey::Ctrl | Hotkey::Alt));
+        QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F12"));
     }
 
     void settingsFallBackToDefaults()
@@ -161,8 +166,206 @@ private slots:
         const Settings loaded = Settings::load(dir.filePath("missing.json"));
         QCOMPARE(loaded.interval, 100);
         QCOMPARE(loaded.button, QStringLiteral("left"));
-        QCOMPARE(loaded.hotkeyKey, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeyMods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QCOMPARE(loaded.delay, 0);
+        QCOMPARE(loaded.hotkeys.size(), 1);
+        QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
+        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+    }
+
+    void settingsKeepTheDefaultHotkeyWhenTheFileHasNone()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"interval": 25})");
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.interval, 25);
+        QCOMPARE(loaded.hotkeys.size(), 1);
+        QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
+        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+    }
+
+    void settingsLoadTheOldSingleHotkey()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"interval": 25, "hotkey": {"mods": 5, "key": "C"}})");
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.hotkeys.size(), 1);
+        QCOMPARE(loaded.hotkeys[0].mods, 5u);
+        QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
+    }
+
+    void settingsDropDuplicateAndExtraHotkeys()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({
+            "hotkeys": [
+                {"mods": 65, "key": "F9"},
+                {"mods": 65, "key": "F9"},
+                {"mods": 65, "key": "F10"},
+                {"mods": 65, "key": "F11"},
+                {"mods": 65, "key": "F12"}
+            ]
+        })");
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.hotkeys.size(), 3);
+        QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
+        QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F10"));
+        QCOMPARE(loaded.hotkeys[2].key, QStringLiteral("F11"));
+    }
+
+    void settingsRememberAClearedHotkey()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+
+        Settings settings;
+        settings.hotkeys.clear();
+        QString error;
+        QVERIFY2(settings.save(path, &error), qPrintable(error));
+
+        const Settings loaded = Settings::load(path);
+        QVERIFY(loaded.hotkeys.isEmpty());
+    }
+
+    void bindingsCanBeAddedEditedAndRemoved()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+
+        Backend backend(options);
+        QCOMPARE(backend.bindings().size(), 1);
+        QVERIFY(backend.bindings()[0].toMap().value("set").toBool());
+
+        QCOMPARE(backend.addBinding(), 1);
+        QCOMPARE(backend.bindings().size(), 2);
+        QVERIFY(!backend.bindings()[1].toMap().value("set").toBool());
+
+        QVERIFY(backend.setBindingKey(1, Qt::Key_F10, Qt::MetaModifier));
+        QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
+                 QStringLiteral("SUPER + F10"));
+        QVERIFY(backend.error().isEmpty());
+        QVERIFY(!backend.feedback().isEmpty());
+
+        Backend again(options);
+        QCOMPARE(again.bindings().size(), 2);
+        QCOMPARE(again.bindings()[1].toMap().value("label").toString(),
+                 QStringLiteral("SUPER + F10"));
+
+        again.removeBinding(1);
+        QCOMPARE(again.bindings().size(), 1);
+        again.removeBinding(0);
+        QVERIFY(again.bindings().isEmpty());
+        again.resetBindings();
+        QCOMPARE(again.bindings().size(), 1);
+        QCOMPARE(again.bindings()[0].toMap().value("label").toString(),
+                 QStringLiteral("SUPER + SHIFT + F9"));
+    }
+
+    void duplicateBindingsAreRejected()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+
+        Backend backend(options);
+        QCOMPARE(backend.addBinding(), 1);
+
+        QVERIFY(!backend.setBindingKey(1, Qt::Key_F9,
+                                       Qt::MetaModifier | Qt::ShiftModifier));
+        QVERIFY(backend.error().contains(QStringLiteral("already used")));
+        QVERIFY(!backend.bindings()[1].toMap().value("set").toBool());
+
+        QVERIFY(!backend.setBindingKey(1, Qt::Key_F10, Qt::NoModifier));
+        QVERIFY(backend.error().contains(QStringLiteral("Ctrl, Alt, or Super")));
+    }
+
+    void atMostThreeBindings()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+
+        Backend backend(options);
+        QCOMPARE(backend.addBinding(), 1);
+        QCOMPARE(backend.addBinding(), 2);
+        QCOMPARE(backend.addBinding(), -1);
+        QCOMPARE(backend.bindings().size(), 3);
+        QVERIFY(!backend.error().isEmpty());
+    }
+
+    void startDelayCanBeCancelled()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setDelay(1);
+        backend.start();
+        QVERIFY(backend.starting());
+        QVERIFY(!backend.clicking());
+        QCOMPARE(backend.countdown(), 1);
+
+        backend.stop();
+        QVERIFY(!backend.starting());
+        QCOMPARE(backend.countdown(), 0);
+
+        QTest::qWait(1200);
+        QVERIFY(!backend.clicking());
+        QCOMPARE(sink.clicks, 0);
+        QCOMPARE(backend.clicks(), qint64(0));
+    }
+
+    void startDelayBeginsClickingAfterTheCountdown()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setDelay(1);
+        backend.setInterval(10);
+        QElapsedTimer timer;
+        timer.start();
+        backend.start();
+        QVERIFY(backend.starting());
+        QVERIFY(!backend.clicking());
+
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.starting(), 2500);
+        QVERIFY(backend.clicking());
+        QVERIFY(timer.elapsed() >= 800);
+        QTRY_VERIFY_WITH_TIMEOUT(backend.clicks() >= 1, 1500);
+        backend.stop();
     }
 
     void clicksUntilTheLimit()

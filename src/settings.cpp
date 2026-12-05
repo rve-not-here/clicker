@@ -3,9 +3,11 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 
 QString Settings::defaultPath() {
@@ -33,14 +35,40 @@ Settings Settings::load(const QString &path) {
         settings.button = button;
 
     settings.doubleClick = object.value("doubleClick").toBool(settings.doubleClick);
-    settings.limit = qMax(0, object.value("limit").toInt(settings.limit));
+    settings.limit = qBound(0, object.value("limit").toInt(settings.limit), 1000000000);
+    settings.delay = qBound(0, object.value("delay").toInt(settings.delay), 60);
     settings.fixedPosition = object.value("fixedPosition").toBool(settings.fixedPosition);
     settings.x = object.value("x").toInt(settings.x);
     settings.y = object.value("y").toInt(settings.y);
 
-    const QJsonObject hotkey = object.value("hotkey").toObject();
-    settings.hotkeyMods = static_cast<unsigned>(hotkey.value("mods").toInt());
-    settings.hotkeyKey = hotkey.value("key").toString();
+    // Configs from older versions have one "hotkey" object. Newer ones have a
+    // "hotkeys" array; an empty array means the user removed every binding.
+    if (object.contains("hotkeys")) {
+        settings.hotkeys.clear();
+        QSet<QString> seen;
+        const QJsonArray array = object.value("hotkeys").toArray();
+        for (const QJsonValue &value : array) {
+            if (settings.hotkeys.size() >= 3)
+                break;
+            const QJsonObject hotkey = value.toObject();
+            const Hotkey::Key key{static_cast<unsigned>(hotkey.value("mods").toInt()),
+                                  hotkey.value("key").toString()};
+            if (key.valid()) {
+                const QString id = QString::number(key.mods) + QLatin1Char(':') + key.key.toLower();
+                if (seen.contains(id))
+                    continue;
+                seen.insert(id);
+            }
+            settings.hotkeys.append(key);
+        }
+    } else if (object.contains("hotkey")) {
+        settings.hotkeys.clear();
+        const QJsonObject hotkey = object.value("hotkey").toObject();
+        const Hotkey::Key key{static_cast<unsigned>(hotkey.value("mods").toInt()),
+                              hotkey.value("key").toString()};
+        if (key.valid())
+            settings.hotkeys.append(key);
+    }
     return settings;
 }
 
@@ -58,13 +86,18 @@ bool Settings::save(const QString &path, QString *error) const {
     object.insert("button", button);
     object.insert("doubleClick", doubleClick);
     object.insert("limit", limit);
+    object.insert("delay", delay);
     object.insert("fixedPosition", fixedPosition);
     object.insert("x", x);
     object.insert("y", y);
-    QJsonObject hotkeyObject;
-    hotkeyObject.insert("mods", static_cast<int>(hotkeyMods));
-    hotkeyObject.insert("key", hotkeyKey);
-    object.insert("hotkey", hotkeyObject);
+    QJsonArray hotkeyArray;
+    for (const Hotkey::Key &key : hotkeys) {
+        QJsonObject hotkeyObject;
+        hotkeyObject.insert("mods", static_cast<int>(key.mods));
+        hotkeyObject.insert("key", key.key);
+        hotkeyArray.append(hotkeyObject);
+    }
+    object.insert("hotkeys", hotkeyArray);
 
     // Written beside the target and renamed, so a crash never leaves half a
     // config behind.

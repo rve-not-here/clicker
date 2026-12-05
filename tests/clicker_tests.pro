@@ -4,11 +4,17 @@ CONFIG += c++17 testcase
 TARGET = clicker_tests
 TEMPLATE = app
 
+unix:packagesExist(x11) {
+    DEFINES += HAVE_X11
+    LIBS += -lX11
+}
+
 INCLUDEPATH += ../src
 
 HEADERS += \
     ../src/backend.h \
     ../src/clickloop.h \
+    ../src/globalhotkeys.h \
     ../src/hotkey.h \
     ../src/settings.h
 
@@ -16,5 +22,6 @@ SOURCES += \
     clicker_tests.cpp \
     ../src/backend.cpp \
     ../src/clickloop.cpp \
+    ../src/globalhotkeys.cpp \
     ../src/hotkey.cpp \
     ../src/settings.cpp

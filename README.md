@@ -1,17 +1,20 @@
 # Clicker
 
-A small autoclicker for Linux, built for Hyprland and Omarchy. It clicks the
-real mouse through `/dev/uinput`, so it works in every application, and it
-registers a global shortcut with Hyprland so you can start and stop it without
-touching the window.
+A small autoclicker for Linux, built for Hyprland and Omarchy, with X11
+support as well. It clicks the real mouse through `/dev/uinput`, so it works
+in every application, and it registers global shortcuts with Hyprland on
+Wayland or XGrabKey on X11 so you can start and stop it without touching the
+window.
 
 ## Features
 
 - Interval in milliseconds, plus optional random jitter.
 - Left, right, or middle button; single or double clicks.
 - A click limit, or unlimited clicking.
+- An optional countdown before clicking starts, so you can switch to the
+  target window or move the pointer first.
 - A fixed position, re-asserted while clicking so the pointer stays put.
-- A bindable global shortcut (any Ctrl/Alt/Super combination).
+- Up to three bindable global shortcuts (any Ctrl/Alt/Super combination).
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
 - Command-line control for scripts.
@@ -33,7 +36,9 @@ Or from a checkout, without installing:
 ```
 
 Build dependencies: Qt 6 (Base, Declarative, Quick Controls 2) and a C++
-compiler. `./bin/test` builds and runs the unit tests offscreen.
+compiler. The libX11 development files are optional; when present, Clicker
+enables X11 global shortcuts. `./bin/test` builds and runs the unit tests
+offscreen.
 
 ### Permission for the virtual mouse
 
@@ -53,10 +58,21 @@ After installing, unplug and replug nothing — just log out and back in, or run
 Launch Clicker from the app launcher, or run `clicker`. Click **Start**, or
 press **Space**. To stop, click **Stop** or press **Space** again.
 
-The default shortcut is **Super+Shift+F9**. To change it, click the Hotkey
-field and press a combination that includes Ctrl, Alt, or Super. Clicker checks Hyprland for a conflict first and
-tells you what already owns the chord. The binding survives theme changes and
-config reloads: Clicker notices when Hyprland drops it and puts it back.
+Set **Delay** to a number of seconds to get a countdown before the first
+click. The window shows the remaining seconds, and **Cancel** (or **Space**)
+stops the countdown. A delay of 0 starts immediately.
+
+Clicker manages up to three global shortcuts in **Custom Key Bindings**. The
+default is **Super+Shift+F9**. Click **Set Key** and press a combination that
+includes Ctrl, Alt, or Super; **Esc** cancels capture. Use **Add Binding** for
+another slot, **Remove** to delete one, and **Reset to Default** to restore the
+default. A chord can only be assigned once, and Clicker reports a duplicate
+before saving it.
+
+On Hyprland the shortcuts are runtime bindings, and Clicker restores them when
+a config reload drops them. On X11 they are root-window key grabs. On other
+Wayland compositors Clicker shows **Unavailable**; bind `clicker --toggle` in
+the desktop's own shortcut settings instead.
 
 Fixed position moves the pointer to the saved spot before clicking and keeps it
 there while clicking runs. Use **Use current** to capture the pointer position.
@@ -77,7 +93,7 @@ clicker            # open the window (or raise the running one)
 clicker --toggle   # start, or stop if already clicking
 clicker --start    # start clicking
 clicker --stop     # stop clicking
-clicker --show     # bring the window back
+clicker --show     # bring the window back, launching it if needed
 clicker --status   # print the running instance's state as JSON
 ```
 
@@ -86,18 +102,22 @@ Hyprland bind, a script, or a status bar:
 
 ```sh
 clicker --start; sleep 5; clicker --stop
-clicker --status   # {"clicking":false,"clicks":0,...}
+clicker --status   # {"running":true,"clicking":false,"starting":false,...}
 ```
 
 Only one instance runs at a time; a second launch hands its command to the
-first over a local socket.
+first over a local socket. `--show` opens the window when none is running;
+the other control commands need a running instance and exit with an error if
+there is none.
 
 ## Notes
 
 - Wayland does not let ordinary applications click, so Clicker writes to
   `/dev/uinput`, the kernel's input injection interface. Nothing runs as root.
-- Global shortcuts are a Hyprland feature. On other compositors the window
-  still works; only the shortcut and fixed position are unavailable.
+- Global shortcuts use Hyprland's runtime bindings on Wayland and XGrabKey on
+  X11. Other Wayland compositors are reported as unavailable rather than
+  pretending a shortcut works; bind `clicker --toggle` in the desktop's
+  shortcut settings. Fixed position remains Hyprland-only.
 - Double click counts as two clicks toward a limit.
 - The window is designed for tiling: its content stays at a readable width and
   centers itself in larger tiles.
