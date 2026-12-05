@@ -122,6 +122,7 @@ public:
     Q_INVOKABLE void setPosition(int x, int y);
     Q_INVOKABLE void captureCursor();
     Q_INVOKABLE void prepareFloatingWindow();
+    Q_INVOKABLE void resizeFloatingWindow(int width, int height);
 
     Q_INVOKABLE void setKeyInterval(int value);
     Q_INVOKABLE int addAutoKey();

@@ -5,10 +5,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 410
-    height: 680
-    minimumWidth: 390
-    minimumHeight: 520
+    width: 390
+    height: 400
+    minimumWidth: 360
+    minimumHeight: 300
     visible: true
     flags: Qt.Tool
     title: qsTr("Clicker")
@@ -34,7 +34,11 @@ ApplicationWindow {
                                 || xField.activeFocus || yField.activeFocus
     readonly property bool keyMode: backend.mode === "key"
     readonly property bool busy: backend.clicking || backend.starting || backend.keying
-    readonly property bool waitingForKey: backend.keying && !backend.soberFocused
+
+    onKeyModeChanged: {
+        height = keyMode ? 330 : 400
+        backend.resizeFloatingWindow(width, keyMode ? 330 : 400)
+    }
 
     function beginCapture(index, kind) {
         captureIndex = index
@@ -100,14 +104,17 @@ ApplicationWindow {
         property int from: 0
         property int to: 60000
 
-        implicitWidth: 56
-        implicitHeight: 30
-        leftPadding: 6
-        rightPadding: 6
+        implicitWidth: 50
+        implicitHeight: 24
+        leftPadding: 4
+        rightPadding: 4
+        topPadding: 0
+        bottomPadding: 0
+        verticalAlignment: TextInput.AlignVCenter
         horizontalAlignment: TextInput.AlignRight
         selectByMouse: true
         color: win.fg
-        font.pixelSize: 12
+        font.pixelSize: 11
         text: value
         validator: IntValidator { bottom: field.from; top: field.to }
 
@@ -133,8 +140,8 @@ ApplicationWindow {
         id: control
         checkable: true
         focusPolicy: Qt.NoFocus
-        implicitHeight: 30
-        padding: 5
+        implicitHeight: 24
+        padding: 4
         background: Rectangle {
             radius: Math.min(4, theme.radius)
             color: control.checked ? theme.accent : "transparent"
@@ -144,7 +151,7 @@ ApplicationWindow {
         contentItem: Text {
             text: control.text
             color: control.checked ? theme.accentForeground : "#c9c9d1"
-            font.pixelSize: 11
+            font.pixelSize: 10
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -154,9 +161,9 @@ ApplicationWindow {
         id: control
         flat: true
         focusPolicy: Qt.NoFocus
-        implicitHeight: 26
-        padding: 5
-        property int fontSize: 11
+        implicitHeight: 22
+        padding: 3
+        property int fontSize: 10
         contentItem: Text {
             text: control.text
             color: control.enabled ? win.muted : "#55555c"
@@ -167,6 +174,77 @@ ApplicationWindow {
         background: Rectangle {
             color: control.hovered && control.enabled ? "#222226" : "transparent"
             radius: Math.min(4, theme.radius)
+        }
+    }
+
+
+    component FieldLabel: Label {
+        color: win.muted
+        font.pixelSize: 10
+        verticalAlignment: Text.AlignVCenter
+        Layout.preferredWidth: 52
+    }
+
+    component IconButton: Button {
+        id: control
+        flat: true
+        focusPolicy: Qt.NoFocus
+        implicitWidth: 22
+        implicitHeight: 22
+        padding: 0
+        property string tip: ""
+
+        contentItem: Text {
+            text: control.text
+            color: control.enabled ? win.muted : "#55555c"
+            font.pixelSize: 12
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: Math.min(4, theme.radius)
+            color: control.hovered && control.enabled ? "#222226" : "transparent"
+        }
+        ToolTip.visible: hovered && tip.length > 0
+        ToolTip.text: tip
+        Accessible.name: tip
+    }
+
+    component CompactCheckBox: CheckBox {
+        id: control
+        focusPolicy: Qt.NoFocus
+        padding: 0
+        spacing: 4
+        font.pixelSize: 10
+
+        contentItem: Text {
+            text: control.text
+            color: win.fg
+            font.pixelSize: 10
+            leftPadding: control.indicator.width + control.spacing
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+
+    component KeyChip: Rectangle {
+        property string keyLabel: ""
+        property bool assigned: false
+        property bool highlighted: false
+
+        Layout.fillWidth: true
+        implicitHeight: 22
+        color: win.inset
+        radius: Math.min(4, theme.radius)
+        border.width: 1
+        border.color: highlighted ? theme.accent : win.line
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: 6
+            text: parent.assigned ? parent.keyLabel : qsTr("Not set")
+            color: parent.assigned ? win.fg : win.muted
+            font.pixelSize: 10
         }
     }
 
@@ -207,7 +285,7 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 10
+        anchors.margins: 8
         contentWidth: width
         contentHeight: Math.max(height, pageContent.implicitHeight)
         clip: true
@@ -219,116 +297,81 @@ ApplicationWindow {
             id: pageContent
             x: (page.width - width) / 2
             y: 0
-            width: Math.min(page.width - 20, 600)
-            spacing: 8
+            width: page.width
+            spacing: 6
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 6
 
                 Label {
                     text: qsTr("Clicker")
                     color: win.fg
-                    font.pixelSize: 18
+                    font.pixelSize: 16
                     font.weight: Font.DemiBold
                 }
                 Item { Layout.fillWidth: true }
 
-                Rectangle {
-                    implicitWidth: statusRow.implicitWidth + 18
-                    implicitHeight: 22
-                    radius: Math.min(4, theme.radius)
-                    color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#17251a"
-                           : (backend.starting || backend.keying) ? "#2a2412" : win.surface
-                    border.width: 1
-                    border.color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#3f8f4f"
-                                  : (backend.starting || backend.keying) ? "#8a7420" : win.line
+                RowLayout {
+                    spacing: 2
 
-                    RowLayout {
-                        id: statusRow
-                        anchors.centerIn: parent
-                        spacing: 6
+                    ButtonGroup { id: modeGroup }
 
-                        Rectangle {
-                            width: 6
-                            height: 6
-                            radius: 3
-                            color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#5bd66f"
-                                   : (backend.starting || backend.keying) ? theme.accent : win.muted
-                        }
-                        Label {
-                            text: backend.mode === "clicker"
-                                  ? (backend.clicking ? qsTr("Running")
-                                     : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
-                                                        : qsTr("Idle"))
-                                  : (backend.keying ? (backend.soberFocused ? qsTr("Running")
-                                                                            : qsTr("Waiting for Sober"))
-                                                    : qsTr("Idle"))
-                            color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#8fe39a"
-                                   : (backend.starting || backend.keying) ? theme.accent : win.muted
-                            font.pixelSize: 11
-                        }
+                    ChoiceButton {
+                        text: qsTr("Auto Clicker")
+                        checked: backend.mode === "clicker"
+                        ButtonGroup.group: modeGroup
+                        onClicked: backend.setMode("clicker")
                     }
+                    ChoiceButton {
+                        text: qsTr("Auto Key")
+                        checked: backend.mode === "key"
+                        ButtonGroup.group: modeGroup
+                        onClicked: backend.setMode("key")
+                    }
+                }
+
+                IconButton {
+                    text: "?"
+                    tip: qsTr("Keyboard shortcuts")
+                    onClicked: win.helpVisible = !win.helpVisible
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 visible: backend.error.length > 0
-                implicitHeight: errorLabel.implicitHeight + 18
+                implicitHeight: errorRow.implicitHeight + 10
                 color: "#291416"
                 radius: Math.min(4, theme.radius)
                 border.width: 1
                 border.color: "#5a2629"
 
                 RowLayout {
+                    id: errorRow
                     anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 6
+                    anchors.margins: 5
+                    spacing: 4
 
                     Label {
-                        id: errorLabel
                         text: backend.error
                         color: "#ffb4b4"
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
-                    Button {
-                        text: qsTr("Dismiss")
-                        flat: true
-                        focusPolicy: Qt.NoFocus
-                        font.pixelSize: 11
+                    IconButton {
+                        text: "×"
+                        tip: qsTr("Dismiss")
                         onClicked: backend.clearError()
                     }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                ButtonGroup { id: modeGroup }
-
-                ChoiceButton {
-                    Layout.fillWidth: true
-                    text: qsTr("Auto Clicker")
-                    checked: backend.mode === "clicker"
-                    ButtonGroup.group: modeGroup
-                    onClicked: backend.setMode("clicker")
-                }
-                ChoiceButton {
-                    Layout.fillWidth: true
-                    text: qsTr("Auto Key")
-                    checked: backend.mode === "key"
-                    ButtonGroup.group: modeGroup
-                    onClicked: backend.setMode("key")
                 }
             }
 
             Button {
                 id: startButton
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
+                Layout.preferredHeight: 44
                 focusPolicy: Qt.NoFocus
                 enabled: backend.keying || backend.mode === "clicker"
                          || (backend.autoKeyAvailable && backend.autoKeys.length > 0)
@@ -336,71 +379,73 @@ ApplicationWindow {
                 onClicked: backend.toggle()
 
                 background: Rectangle {
-                    radius: Math.min(6, theme.radius)
+                    radius: Math.min(5, theme.radius)
                     color: win.busy ? "transparent" : theme.accent
                     border.width: win.busy ? 2 : 0
                     border.color: theme.accent
                 }
 
-                contentItem: Item {
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 10
-
-                        Rectangle {
-                            visible: backend.clicking || backend.keying
-                            width: 12
-                            height: 12
-                            radius: 2
-                            color: theme.accent
-                        }
-                        Text {
-                            text: backend.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
-                                               : qsTr("Start")
-                            color: win.busy ? theme.accent : theme.accentForeground
-                            font.pixelSize: 17
-                            font.weight: Font.DemiBold
-                        }
-                    }
+                contentItem: Text {
+                    text: win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop")) : qsTr("Start")
+                    color: win.busy ? theme.accent : theme.accentForeground
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
 
-            Label {
+            RowLayout {
                 Layout.alignment: Qt.AlignHCenter
-                text: backend.mode === "clicker"
-                      ? qsTr("%n clicks", "", backend.clicks)
-                      : qsTr("%n key presses", "", backend.keyPresses)
-                color: (backend.mode === "clicker" ? backend.clicks : backend.keyPresses) > 0
-                       ? win.fg : win.muted
-                font.pixelSize: 12
+                spacing: 4
+
+                Label {
+                    text: backend.mode === "clicker"
+                          ? (backend.clicking ? qsTr("Running")
+                             : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
+                                                : qsTr("Idle"))
+                          : (backend.keying ? (backend.soberFocused ? qsTr("Running")
+                                                                    : qsTr("Waiting for Sober"))
+                                            : qsTr("Idle"))
+                    color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#8fe39a"
+                           : (backend.starting || backend.keying) ? theme.accent : win.muted
+                    font.pixelSize: 10
+                }
+                Label {
+                    text: "·"
+                    color: win.muted
+                    font.pixelSize: 10
+                }
+                Label {
+                    text: backend.mode === "clicker"
+                          ? qsTr("%n clicks", "", backend.clicks)
+                          : qsTr("%n key presses", "", backend.keyPresses)
+                    color: (backend.mode === "clicker" ? backend.clicks : backend.keyPresses) > 0
+                           ? win.fg : win.muted
+                    font.pixelSize: 10
+                }
             }
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.topMargin: 2
                 visible: backend.mode === "clicker"
-                implicitHeight: settingsColumn.implicitHeight + 24
+                implicitHeight: clickGrid.implicitHeight + 16
                 color: win.surface
-                radius: Math.min(6, theme.radius)
+                radius: Math.min(5, theme.radius)
                 border.width: 1
                 border.color: win.line
 
                 GridLayout {
-                    id: settingsColumn
+                    id: clickGrid
                     anchors.fill: parent
-                    anchors.margins: 12
+                    anchors.margins: 8
                     columns: 2
-                    rowSpacing: 8
-                    columnSpacing: 8
+                    rowSpacing: 5
+                    columnSpacing: 6
 
-                    Label {
-                        text: qsTr("Interval")
-                        color: win.muted
-                        font.pixelSize: 12
-                        Layout.preferredWidth: 68
-                    }
+                    FieldLabel { text: qsTr("Interval") }
                     RowLayout {
-                        spacing: 6
+                        spacing: 4
                         Layout.fillWidth: true
 
                         NumberField {
@@ -410,12 +455,12 @@ ApplicationWindow {
                             to: 60000
                             onCommitted: backend.setInterval(amount)
                         }
-                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 10 }
                         Item { Layout.fillWidth: true }
                         Label {
                             text: "±"
                             color: win.muted
-                            font.pixelSize: 12
+                            font.pixelSize: 10
                             ToolTip.visible: jitterHover.hovered
                             ToolTip.text: qsTr("Random extra delay")
                             HoverHandler { id: jitterHover }
@@ -427,48 +472,60 @@ ApplicationWindow {
                             to: 60000
                             onCommitted: backend.setJitter(amount)
                         }
-                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 10 }
                     }
 
-                    Label {
-                        text: qsTr("Button")
-                        color: win.muted
-                        font.pixelSize: 12
-                    }
+                    FieldLabel { text: qsTr("Button") }
                     RowLayout {
-                        spacing: 6
+                        spacing: 4
                         Layout.fillWidth: true
 
-                        ButtonGroup { id: buttonsGroup }
+                        ComboBox {
+                            id: mouseButtonBox
+                            Layout.preferredWidth: 84
+                            Layout.preferredHeight: 24
+                            font.pixelSize: 10
+                            model: [qsTr("Left"), qsTr("Right"), qsTr("Middle")]
+                            currentIndex: backend.button === "left" ? 0
+                                          : backend.button === "right" ? 1 : 2
+                            onActivated: backend.setButton(index === 0 ? "left"
+                                                                       : index === 1 ? "right" : "middle")
 
-                        ChoiceButton {
-                            text: qsTr("Left")
-                            checked: backend.button === "left"
-                            ButtonGroup.group: buttonsGroup
-                            onClicked: backend.setButton("left")
-                        }
-                        ChoiceButton {
-                            text: qsTr("Right")
-                            checked: backend.button === "right"
-                            ButtonGroup.group: buttonsGroup
-                            onClicked: backend.setButton("right")
-                        }
-                        ChoiceButton {
-                            text: qsTr("Middle")
-                            checked: backend.button === "middle"
-                            ButtonGroup.group: buttonsGroup
-                            onClicked: backend.setButton("middle")
+                            background: Rectangle {
+                                color: win.inset
+                                radius: Math.min(4, theme.radius)
+                                border.width: 1
+                                border.color: mouseButtonBox.activeFocus ? theme.accent : win.line
+                            }
+                            contentItem: Text {
+                                leftPadding: 6
+                                rightPadding: 16
+                                text: mouseButtonBox.displayText
+                                color: win.fg
+                                font.pixelSize: 10
+                                verticalAlignment: Text.AlignVCenter
+                                elide: Text.ElideRight
+                            }
+                            indicator: Text {
+                                x: mouseButtonBox.width - width - 6
+                                y: (mouseButtonBox.height - height) / 2
+                                text: "▾"
+                                color: win.muted
+                                font.pixelSize: 9
+                            }
                         }
                         Item { Layout.fillWidth: true }
+                        CompactCheckBox {
+                            id: doubleClickBox
+                            text: qsTr("Double click")
+                            checked: backend.doubleClick
+                            onToggled: backend.setDoubleClick(checked)
+                        }
                     }
 
-                    Label {
-                        text: qsTr("Limit")
-                        color: win.muted
-                        font.pixelSize: 12
-                    }
+                    FieldLabel { text: qsTr("Limit") }
                     RowLayout {
-                        spacing: 6
+                        spacing: 4
                         Layout.fillWidth: true
 
                         NumberField {
@@ -481,37 +538,14 @@ ApplicationWindow {
                         Label {
                             text: qsTr("0 = no limit")
                             color: win.muted
-                            font.pixelSize: 11
+                            font.pixelSize: 9
                         }
                         Item { Layout.fillWidth: true }
-                        CheckBox {
-                            id: doubleClickBox
-                            text: qsTr("Double click")
-                            checked: backend.doubleClick
-                            focusPolicy: Qt.NoFocus
-                            padding: 0
-                            spacing: 6
-                            font.pixelSize: 11
-                            onToggled: backend.setDoubleClick(checked)
-                            contentItem: Text {
-                                text: doubleClickBox.text
-                                color: win.fg
-                                font.pixelSize: 11
-                                leftPadding: doubleClickBox.indicator.width + doubleClickBox.spacing
-                                verticalAlignment: Text.AlignVCenter
-                            }
+                        Label {
+                            text: qsTr("Delay")
+                            color: win.muted
+                            font.pixelSize: 10
                         }
-                    }
-
-                    Label {
-                        text: qsTr("Delay")
-                        color: win.muted
-                        font.pixelSize: 12
-                    }
-                    RowLayout {
-                        spacing: 6
-                        Layout.fillWidth: true
-
                         NumberField {
                             id: delayField
                             value: backend.delay
@@ -519,40 +553,19 @@ ApplicationWindow {
                             to: 60
                             onCommitted: backend.setDelay(amount)
                         }
-                        Label { text: qsTr("s"); color: win.muted; font.pixelSize: 11 }
-                        Label {
-                            text: qsTr("0 = start now")
-                            color: win.muted
-                            font.pixelSize: 11
-                        }
-                        Item { Layout.fillWidth: true }
+                        Label { text: qsTr("s"); color: win.muted; font.pixelSize: 10 }
                     }
 
-                    Label {
-                        text: qsTr("Position")
-                        color: win.muted
-                        font.pixelSize: 12
-                    }
+                    FieldLabel { text: qsTr("Position") }
                     RowLayout {
-                        spacing: 6
+                        spacing: 4
                         Layout.fillWidth: true
 
-                        CheckBox {
+                        CompactCheckBox {
                             id: fixedPositionBox
                             text: qsTr("Fixed")
                             checked: backend.fixedPosition
-                            focusPolicy: Qt.NoFocus
-                            padding: 0
-                            spacing: 6
-                            font.pixelSize: 11
                             onToggled: backend.setFixedPosition(checked)
-                            contentItem: Text {
-                                text: fixedPositionBox.text
-                                color: win.fg
-                                font.pixelSize: 11
-                                leftPadding: fixedPositionBox.indicator.width + fixedPositionBox.spacing
-                                verticalAlignment: Text.AlignVCenter
-                            }
                         }
                         NumberField {
                             id: xField
@@ -573,68 +586,65 @@ ApplicationWindow {
                             onCommitted: backend.setPosition(backend.positionX, amount)
                         }
                         Item { Layout.fillWidth: true }
-                        TextButton {
+                        IconButton {
                             text: "⌖"
-                            Layout.preferredWidth: 28
-                            fontSize: 14
+                            tip: qsTr("Use current")
                             enabled: backend.fixedPosition && backend.hyprAvailable
-                            ToolTip.visible: hovered
-                            ToolTip.text: qsTr("Use current")
-                            Accessible.name: qsTr("Use current")
                             onClicked: backend.captureCursor()
                         }
                     }
-
                 }
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 visible: backend.mode === "clicker"
-                implicitHeight: bindingsColumn.implicitHeight + 24
+                implicitHeight: shortcutsColumn.implicitHeight + 16
                 color: win.surface
-                radius: Math.min(6, theme.radius)
+                radius: Math.min(5, theme.radius)
                 border.width: 1
                 border.color: win.line
 
                 ColumnLayout {
-                    id: bindingsColumn
+                    id: shortcutsColumn
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 6
+                    anchors.margins: 8
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 4
 
                         Label {
-                            text: qsTr("Custom Key Bindings")
+                            text: qsTr("Shortcuts")
                             color: win.fg
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }
                         Item { Layout.fillWidth: true }
-                        Label {
-                            text: backend.hotkeysSupported ? backend.hotkeyBackend
-                                                           : qsTr("Unavailable")
-                            color: win.muted
-                            font.pixelSize: 11
+                        IconButton {
+                            text: "+"
+                            tip: qsTr("Add Binding")
+                            enabled: backend.bindings.length < 3
+                            onClicked: {
+                                var index = backend.addBinding()
+                                if (index >= 0)
+                                    win.beginCapture(index, "shortcut")
+                            }
+                        }
+                        IconButton {
+                            text: "↺"
+                            tip: qsTr("Reset to Default")
+                            onClicked: backend.resetBindings()
                         }
                     }
 
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Any of these shortcuts starts or stops clicking.")
-                        color: win.muted
-                        font.pixelSize: 10
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: backend.singleKeyBinding
+                        visible: backend.bindings.length > 0
                         text: qsTr("Single-key shortcuts take over that key everywhere while Clicker is running.")
                         color: "#d9b45a"
-                        font.pixelSize: 10
+                        font.pixelSize: 9
                         wrapMode: Text.WordWrap
                     }
 
@@ -643,32 +653,22 @@ ApplicationWindow {
 
                         delegate: RowLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 4
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                implicitHeight: 28
-                                color: win.inset
-                                radius: Math.min(4, theme.radius)
-                                border.width: 1
-                                border.color: win.capturing && win.captureKind === "shortcut"
-                                              && win.captureIndex === index ? theme.accent : win.line
-
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 8
-                                    text: modelData.set ? modelData.label : qsTr("Not set")
-                                    color: modelData.set ? win.fg : win.muted
-                                    font.pixelSize: 11
-                                }
+                            KeyChip {
+                                keyLabel: modelData.label
+                                assigned: modelData.set
+                                highlighted: win.capturing && win.captureKind === "shortcut"
+                                             && win.captureIndex === index
                             }
-                            TextButton {
-                                text: qsTr("Set Key")
+                            IconButton {
+                                text: "✎"
+                                tip: qsTr("Set Key")
                                 onClicked: win.beginCapture(index, "shortcut")
                             }
-                            TextButton {
-                                text: qsTr("Remove")
+                            IconButton {
+                                text: "×"
+                                tip: qsTr("Remove")
                                 onClicked: backend.removeBinding(index)
                             }
                         }
@@ -679,26 +679,16 @@ ApplicationWindow {
                         visible: backend.feedback.length > 0
                         text: backend.feedback
                         color: "#8fe39a"
-                        font.pixelSize: 10
+                        font.pixelSize: 9
                     }
 
-                    RowLayout {
+                    Label {
                         Layout.fillWidth: true
-
-                        TextButton {
-                            text: qsTr("Add Binding")
-                            enabled: backend.bindings.length < 3
-                            onClicked: {
-                                var index = backend.addBinding()
-                                if (index >= 0)
-                                    win.beginCapture(index, "shortcut")
-                            }
-                        }
-                        Item { Layout.fillWidth: true }
-                        TextButton {
-                            text: qsTr("Reset to Default")
-                            onClicked: backend.resetBindings()
-                        }
+                        visible: !backend.hotkeysSupported
+                        text: qsTr("Global shortcuts are not available in this session.")
+                        color: "#d9b45a"
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
@@ -706,119 +696,37 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 visible: backend.mode === "key"
-                implicitHeight: autoKeyColumn.implicitHeight + 24
+                implicitHeight: autoKeyColumn.implicitHeight + 16
                 color: win.surface
-                radius: Math.min(6, theme.radius)
+                radius: Math.min(5, theme.radius)
                 border.width: 1
                 border.color: win.line
 
                 ColumnLayout {
                     id: autoKeyColumn
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 6
+                    anchors.margins: 8
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 4
 
                         Label {
                             text: qsTr("Auto Key")
                             color: win.fg
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }
-                        Item { Layout.fillWidth: true }
                         Label {
                             text: backend.autoKeyAvailable ? qsTr("Sober only") : qsTr("Unavailable")
                             color: win.muted
-                            font.pixelSize: 11
+                            font.pixelSize: 9
                         }
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Presses one key per interval, in order. Only while Sober/Roblox is focused.")
-                        color: win.muted
-                        font.pixelSize: 10
-                        wrapMode: Text.WordWrap
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Label {
-                            text: qsTr("Interval")
-                            color: win.muted
-                            font.pixelSize: 12
-                            Layout.preferredWidth: 68
-                        }
-                        NumberField {
-                            id: keyIntervalField
-                            value: backend.keyInterval
-                            from: 1
-                            to: 60000
-                            onCommitted: backend.setKeyInterval(amount)
-                        }
-                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
                         Item { Layout.fillWidth: true }
-                    }
-
-                    Label {
-                        text: qsTr("Keys")
-                        color: win.muted
-                        font.pixelSize: 12
-                    }
-
-                    Repeater {
-                        model: backend.autoKeys
-
-                        delegate: RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-
-                            Rectangle {
-                                Layout.fillWidth: true
-                                implicitHeight: 28
-                                color: win.inset
-                                radius: Math.min(4, theme.radius)
-                                border.width: 1
-                                border.color: win.capturing && win.captureKind === "autokey"
-                                              && win.captureIndex === index ? theme.accent : win.line
-
-                                Label {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: 8
-                                    text: modelData.set ? modelData.label : qsTr("Not set")
-                                    color: modelData.set ? win.fg : win.muted
-                                    font.pixelSize: 11
-                                }
-                            }
-                            TextButton {
-                                text: qsTr("Set Key")
-                                onClicked: win.beginCapture(index, "autokey")
-                            }
-                            TextButton {
-                                text: qsTr("Remove")
-                                onClicked: backend.removeAutoKey(index)
-                            }
-                        }
-                    }
-
-                    Label {
-                        Layout.fillWidth: true
-                        visible: backend.feedback.length > 0
-                        text: backend.feedback
-                        color: "#8fe39a"
-                        font.pixelSize: 10
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        TextButton {
-                            text: qsTr("Add Key")
+                        IconButton {
+                            text: "+"
+                            tip: qsTr("Add Key")
                             enabled: backend.autoKeys.length < 3
                             onClicked: {
                                 var index = backend.addAutoKey()
@@ -826,13 +734,64 @@ ApplicationWindow {
                                     win.beginCapture(index, "autokey")
                             }
                         }
-                        Item { Layout.fillWidth: true }
-                        Label {
-                            visible: backend.keying && !backend.soberFocused
-                            text: qsTr("Waiting for Sober")
-                            color: "#d9b45a"
-                            font.pixelSize: 10
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        FieldLabel { text: qsTr("Interval") }
+                        NumberField {
+                            id: keyIntervalField
+                            value: backend.keyInterval
+                            from: 1
+                            to: 60000
+                            onCommitted: backend.setKeyInterval(amount)
                         }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 10 }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Repeater {
+                        model: backend.autoKeys
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+
+                            KeyChip {
+                                keyLabel: modelData.label
+                                assigned: modelData.set
+                                highlighted: win.capturing && win.captureKind === "autokey"
+                                             && win.captureIndex === index
+                            }
+                            IconButton {
+                                text: "✎"
+                                tip: qsTr("Set Key")
+                                onClicked: win.beginCapture(index, "autokey")
+                            }
+                            IconButton {
+                                text: "×"
+                                tip: qsTr("Remove")
+                                onClicked: backend.removeAutoKey(index)
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.autoKeys.length === 0
+                        text: qsTr("Use + to add a key.")
+                        color: win.muted
+                        font.pixelSize: 9
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("One key per interval, only while Sober is focused.")
+                        color: win.muted
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
                     }
 
                     Label {
@@ -840,37 +799,27 @@ ApplicationWindow {
                         visible: !backend.autoKeyAvailable
                         text: qsTr("Auto Key needs Hyprland or X11 focus detection.")
                         color: "#d9b45a"
-                        font.pixelSize: 10
+                        font.pixelSize: 9
                         wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.feedback.length > 0
+                        text: backend.feedback
+                        color: "#8fe39a"
+                        font.pixelSize: 9
                     }
 
                     Label {
                         Layout.fillWidth: true
                         text: qsTr("Global hotkeys are paused in Auto Key mode.")
                         color: win.muted
-                        font.pixelSize: 10
-                        wrapMode: Text.WordWrap
+                        font.pixelSize: 9
                     }
                 }
             }
 
-            Label {
-                Layout.fillWidth: true
-                visible: backend.mode === "clicker" && !backend.hotkeysSupported
-                text: qsTr("Global shortcuts are not available in this session. Use the Start button, or bind clicker --toggle in your desktop's shortcut settings.")
-                color: win.muted
-                font.pixelSize: 10
-                wrapMode: Text.WordWrap
-                horizontalAlignment: Text.AlignHCenter
-            }
-
-            Label {
-                Layout.fillWidth: true
-                text: qsTr("Space start · Q quit · ? help")
-                color: win.muted
-                font.pixelSize: 10
-                horizontalAlignment: Text.AlignHCenter
-            }
         }
     }
 
@@ -996,15 +945,6 @@ ApplicationWindow {
                 spacing: 16
                 Label { text: qsTr("Esc"); color: theme.accent; font.pixelSize: 13; Layout.preferredWidth: 70 }
                 Label { text: qsTr("Close help"); color: win.fg; font.pixelSize: 13 }
-            }
-            Label {
-                Layout.fillWidth: true
-                Layout.topMargin: 8
-                text: qsTr("Use Custom Key Bindings to add up to three shortcuts that work from any app.")
-                color: win.muted
-                font.pixelSize: 12
-                wrapMode: Text.WordWrap
-            }
-        }
+            }        }
     }
 }

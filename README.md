@@ -85,11 +85,15 @@ After installing, unplug and replug nothing — just log out and back in, or run
 
 ## Use
 
-Launch Clicker from the app launcher, or run `clicker`. It opens as a small
-floating window centered on the screen. Choose **Auto Clicker** or **Auto Key**
-at the top, then click **Start** or press **Space** to run the selected mode.
+Launch Clicker from the app launcher, or run `clicker`. It opens as a compact
+floating window centered on the screen: 390 px wide, 400 px tall for Auto
+Clicker and 330 px tall for Auto Key. Choose **Auto Clicker** or **Auto Key** in
+the header, then click **Start** or press **Space** to run the selected mode.
 Click **Stop** or press **Space** again to stop it. Switching modes stops the
 previous mode before the other can start.
+
+The window can be resized down to 360×300; if the content does not fit, the
+page scrolls.
 
 #### Auto Clicker
 

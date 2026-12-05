@@ -159,6 +159,16 @@ void Backend::prepareFloatingWindow() {
     m_windowRuleAdded = runHypr({"eval", code});
 }
 
+void Backend::resizeFloatingWindow(int width, int height) {
+    if (!m_hyprAvailable || width <= 0 || height <= 0)
+        return;
+
+    const QString code = QStringLiteral(
+        "hl.dispatch(hl.dsp.window.resize({ x = %1, y = %2, relative = false, "
+        "window = \"class:clicker\" }))").arg(width).arg(height);
+    runHypr({"eval", code});
+}
+
 bool Backend::save() {
     QString error;
     if (!m_settings.save(m_configPath, &error)) {
