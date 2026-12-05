@@ -13,8 +13,10 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTextStream>
+#include <QTimer>
 #include <QUrl>
 
+#include <csignal>
 #include <unistd.h>
 
 #include "backend.h"
@@ -22,6 +24,14 @@
 #include "translator.h"
 
 namespace {
+
+// Set from a signal handler, which may run on any thread, and read from the
+// event loop below. sig_atomic_t is the only thing safe to touch there.
+volatile sig_atomic_t quitRequested = 0;
+
+void requestQuit(int) {
+    quitRequested = 1;
+}
 
 QString serverName() {
     return QStringLiteral("clicker-%1").arg(getuid());
@@ -132,6 +142,24 @@ int main(int argc, char *argv[]) {
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    // A closed window or Q quits through the event loop, which lets the
+    // backend drop its Hyprland binding. Turn SIGTERM/SIGINT into the same
+    // orderly quit, so killing the process does not leave a stale binding.
+    struct sigaction action {};
+    action.sa_handler = requestQuit;
+    sigemptyset(&action.sa_mask);
+    for (const int signal : {SIGINT, SIGTERM, SIGHUP})
+        sigaction(signal, &action, nullptr);
+    QTimer signalTimer;
+    signalTimer.setInterval(100);
+    QObject::connect(&signalTimer, &QTimer::timeout, &app, [&backend] {
+        if (quitRequested) {
+            quitRequested = 0;
+            backend.quit();
+        }
+    });
+    signalTimer.start();
 
     QLocalServer server;
     QLocalServer::removeServer(serverName());

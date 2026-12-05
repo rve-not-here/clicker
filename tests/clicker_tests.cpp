@@ -161,7 +161,8 @@ private slots:
         const Settings loaded = Settings::load(dir.filePath("missing.json"));
         QCOMPARE(loaded.interval, 100);
         QCOMPARE(loaded.button, QStringLiteral("left"));
-        QCOMPARE(loaded.hotkeyKey, QString());
+        QCOMPARE(loaded.hotkeyKey, QStringLiteral("F9"));
+        QCOMPARE(loaded.hotkeyMods, unsigned(Hotkey::Super | Hotkey::Shift));
     }
 
     void clicksUntilTheLimit()

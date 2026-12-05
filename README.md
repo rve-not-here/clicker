@@ -53,8 +53,8 @@ After installing, unplug and replug nothing — just log out and back in, or run
 Launch Clicker from the app launcher, or run `clicker`. Click **Start**, or
 press **Space**. To stop, click **Stop** or press **Space** again.
 
-To make a global shortcut, click the Hotkey field and press a combination that
-includes Ctrl, Alt, or Super. Clicker checks Hyprland for a conflict first and
+The default shortcut is **Super+Shift+F9**. To change it, click the Hotkey
+field and press a combination that includes Ctrl, Alt, or Super. Clicker checks Hyprland for a conflict first and
 tells you what already owns the chord. The binding survives theme changes and
 config reloads: Clicker notices when Hyprland drops it and puts it back.
 
