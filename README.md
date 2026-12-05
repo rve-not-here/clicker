@@ -43,14 +43,20 @@ offscreen.
 
 ### Updating
 
-From your Clicker checkout, rebuild and install the newest package:
+From the Clicker source directory (the one containing `clicker.pro`):
 
 ```sh
-cd /path/to/clicker
 git pull
 cd pkgbuild
-makepkg -f
-sudo pacman -U "$(ls -t clicker-[0-9]*-x86_64.pkg.tar.zst | head -n1)"
+makepkg -si
+```
+
+`makepkg -si` builds the current version and asks for your password to install
+it. If you already ran `makepkg -f`, that only built the package; install the
+file it produced:
+
+```sh
+sudo pacman -U clicker-1.2.0-1-x86_64.pkg.tar.zst
 ```
 
 Quit Clicker completely and launch it again afterwards; a running process
@@ -61,8 +67,8 @@ pacman -Q clicker
 clicker --version
 ```
 
-`makepkg -si` builds and installs in one step. `sudo` is only needed for the
-package installation; Clicker itself runs as your user.
+`sudo` is only needed for the package installation; Clicker itself runs as
+your user.
 
 ### Permission for virtual input
 
