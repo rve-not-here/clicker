@@ -160,6 +160,22 @@ bool Backend::singleKeyBinding() const {
     return false;
 }
 
+bool Backend::hasKey(const QString &name) const {
+    for (const Hotkey::Key &key : m_settings.hotkeys) {
+        if (key.valid() && key.key.compare(name, Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
+bool Backend::spaceKeyBound() const {
+    return hasKey(QStringLiteral("space"));
+}
+
+bool Backend::quitKeyBound() const {
+    return hasKey(QStringLiteral("Q"));
+}
+
 bool Backend::hotkeysSupported() const {
     return m_hotkeyService && m_hotkeyService->available();
 }
@@ -449,21 +465,20 @@ void Backend::removeBinding(int index) {
     emit bindingsChanged();
 }
 
-bool Backend::setBindingKey(int index, int key, int modifiers) {
+bool Backend::setBindingKey(int index, int key) {
     if (index < 0 || index >= m_settings.hotkeys.size())
         return false;
 
-    const Hotkey::Key candidate = Hotkey::fromQt(key, modifiers);
+    const Hotkey::Key candidate = Hotkey::fromQt(key);
     if (!candidate.valid()) {
-        setError(tr("That key cannot be used in a shortcut."));
+        setError(tr("That key cannot be used as a shortcut."));
         return false;
     }
     for (int i = 0; i < m_settings.hotkeys.size(); ++i) {
         if (i == index)
             continue;
         const Hotkey::Key &other = m_settings.hotkeys[i];
-        if (other.valid() && other.mods == candidate.mods &&
-            other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+        if (other.valid() && other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
             setError(tr("%1 is already used by another binding.").arg(Hotkey::label(candidate)));
             return false;
         }
@@ -484,6 +499,28 @@ bool Backend::setBindingKey(int index, int key, int modifiers) {
     }
     emit bindingsChanged();
     return true;
+}
+
+void Backend::beginKeyCapture() {
+    if (m_captureActive)
+        return;
+    m_captureActive = true;
+
+    // A registered global key is consumed before the window sees it, so
+    // suspend the shortcuts while the user presses the next key.
+    QString error;
+    if (!applyHotkeys({}, &error))
+        setError(error);
+}
+
+void Backend::endKeyCapture() {
+    if (!m_captureActive)
+        return;
+    m_captureActive = false;
+
+    QString error;
+    if (!applyHotkeys(m_settings.hotkeys, &error))
+        setError(error);
 }
 
 void Backend::resetBindings() {

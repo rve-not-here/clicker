@@ -51,10 +51,11 @@ Settings Settings::load(const QString &path) {
             if (settings.hotkeys.size() >= 3)
                 break;
             const QJsonObject hotkey = value.toObject();
-            const Hotkey::Key key{static_cast<unsigned>(hotkey.value("mods").toInt()),
-                                  hotkey.value("key").toString()};
+            // Custom bindings are single keys now. Older configs may carry a
+            // modifier mask; keep the key and drop the modifiers.
+            const Hotkey::Key key{0u, hotkey.value("key").toString()};
             if (key.valid()) {
-                const QString id = QString::number(key.mods) + QLatin1Char(':') + key.key.toLower();
+                const QString id = key.key.toLower();
                 if (seen.contains(id))
                     continue;
                 seen.insert(id);
@@ -64,8 +65,7 @@ Settings Settings::load(const QString &path) {
     } else if (object.contains("hotkey")) {
         settings.hotkeys.clear();
         const QJsonObject hotkey = object.value("hotkey").toObject();
-        const Hotkey::Key key{static_cast<unsigned>(hotkey.value("mods").toInt()),
-                              hotkey.value("key").toString()};
+        const Hotkey::Key key{0u, hotkey.value("key").toString()};
         if (key.valid())
             settings.hotkeys.append(key);
     }

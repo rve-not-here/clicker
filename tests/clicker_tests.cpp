@@ -40,58 +40,50 @@ class ClickerTests : public QObject {
 private slots:
     void shortcutFromLetter()
     {
-        const auto key = Hotkey::fromQt(Qt::Key_C, Qt::MetaModifier | Qt::ShiftModifier);
+        const auto key = Hotkey::fromQt(Qt::Key_C);
         QVERIFY(key.valid());
-        QVERIFY(!key.single());
-        QCOMPARE(key.mods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QVERIFY(key.single());
+        QCOMPARE(key.mods, 0u);
         QCOMPARE(key.key, QStringLiteral("C"));
-        QCOMPARE(Hotkey::label(key), QStringLiteral("SUPER + SHIFT + C"));
+        QCOMPARE(Hotkey::label(key), QStringLiteral("C"));
     }
 
     void shortcutFromNamedKeys()
     {
-        QCOMPARE(Hotkey::fromQt(Qt::Key_F12, Qt::ControlModifier).key, QStringLiteral("F12"));
-        QCOMPARE(Hotkey::fromQt(Qt::Key_Space, Qt::AltModifier).key, QStringLiteral("space"));
-        QCOMPARE(Hotkey::fromQt(Qt::Key_Left, Qt::MetaModifier).key, QStringLiteral("left"));
-        QCOMPARE(Hotkey::fromQt(Qt::Key_PageUp, Qt::MetaModifier).key, QStringLiteral("Prior"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_F12).key, QStringLiteral("F12"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_Space).key, QStringLiteral("space"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_Left).key, QStringLiteral("left"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_PageUp).key, QStringLiteral("Prior"));
     }
 
     void shortcutUsesThePhysicalKeyForShiftedPunctuation()
     {
-        QCOMPARE(Hotkey::fromQt(Qt::Key_Question, Qt::ControlModifier | Qt::ShiftModifier).key,
-                 QStringLiteral("slash"));
-        QCOMPARE(Hotkey::fromQt(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier).key,
-                 QStringLiteral("equal"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_Question).key, QStringLiteral("slash"));
+        QCOMPARE(Hotkey::fromQt(Qt::Key_Plus).key, QStringLiteral("equal"));
     }
 
     void shortcutAllowsBareKeys()
     {
-        QVERIFY(!Hotkey::fromQt(Qt::Key_Shift, Qt::ShiftModifier).valid());
-        QVERIFY(!Hotkey::fromQt(Qt::Key_Control, Qt::ControlModifier).valid());
+        QVERIFY(!Hotkey::fromQt(Qt::Key_Shift).valid());
+        QVERIFY(!Hotkey::fromQt(Qt::Key_Control).valid());
 
-        const auto bare = Hotkey::fromQt(Qt::Key_X, Qt::NoModifier);
-        QVERIFY(bare.valid());
-        QVERIFY(bare.single());
-        QCOMPARE(bare.mods, 0u);
-        QCOMPARE(bare.key, QStringLiteral("X"));
-
-        const auto shifted = Hotkey::fromQt(Qt::Key_X, Qt::ShiftModifier);
-        QVERIFY(shifted.valid());
-        QVERIFY(!shifted.single());
-
-        QVERIFY(!Hotkey::fromQt(Qt::Key_X, Qt::ControlModifier).single());
+        const auto key = Hotkey::fromQt(Qt::Key_X);
+        QVERIFY(key.valid());
+        QVERIFY(key.single());
+        QCOMPARE(key.mods, 0u);
+        QCOMPARE(key.key, QStringLiteral("X"));
     }
 
     void bindCodeIsLua()
     {
-        const auto key = Hotkey::fromQt(Qt::Key_C, Qt::MetaModifier | Qt::ShiftModifier);
+        const auto key = Hotkey::fromQt(Qt::Key_C);
         const QString code = Hotkey::bindCode(key, QStringLiteral("/usr/bin/clicker"),
                                               {QStringLiteral("--toggle")}, QStringLiteral("Clicker"));
-        QVERIFY(code.contains(QStringLiteral("hl.bind(\"SUPER + SHIFT + C\"")));
+        QVERIFY(code.contains(QStringLiteral("hl.bind(\"C\"")));
         QVERIFY(code.contains(QStringLiteral("hl.dsp.exec_cmd(\"'/usr/bin/clicker' '--toggle'\")")));
         QVERIFY(code.contains(QStringLiteral("description = \"Clicker\"")));
 
-        QCOMPARE(Hotkey::unbindCode(key), QStringLiteral("hl.unbind(\"SUPER + SHIFT + C\")"));
+        QCOMPARE(Hotkey::unbindCode(key), QStringLiteral("hl.unbind(\"C\")"));
     }
 
     void stringsAreEscaped()
@@ -103,24 +95,24 @@ private slots:
     void bindConflictIsReported()
     {
         const QByteArray binds = R"([
-            {"modmask": 65, "key": "F12", "submap": "", "mouse": false,
+            {"modmask": 0, "key": "F12", "submap": "", "mouse": false,
              "description": "Screenshot", "dispatcher": "__lua", "arg": "1"},
-            {"modmask": 64, "key": "C", "submap": "", "mouse": false,
+            {"modmask": 0, "key": "C", "submap": "", "mouse": false,
              "description": "Clicker", "dispatcher": "__lua", "arg": "2"},
-            {"modmask": 65, "key": "F12", "submap": "resize", "mouse": false,
+            {"modmask": 0, "key": "F12", "submap": "resize", "mouse": false,
              "description": "", "dispatcher": "resizeactive", "arg": ""}
         ])";
 
-        const auto f12 = Hotkey::fromQt(Qt::Key_F12, Qt::MetaModifier | Qt::ShiftModifier);
+        const auto f12 = Hotkey::fromQt(Qt::Key_F12);
         QCOMPARE(Hotkey::conflict(binds, f12), QStringLiteral("Screenshot"));
 
         // Our own binding never counts as a conflict.
-        const auto c = Hotkey::fromQt(Qt::Key_C, Qt::MetaModifier);
+        const auto c = Hotkey::fromQt(Qt::Key_C);
         QVERIFY(Hotkey::conflict(binds, c).isEmpty());
         QVERIFY(Hotkey::hasBind(binds, c, QStringLiteral("Clicker")));
 
         // The same key in a submap does not block the default one.
-        const auto free = Hotkey::fromQt(Qt::Key_B, Qt::MetaModifier);
+        const auto free = Hotkey::fromQt(Qt::Key_B);
         QVERIFY(Hotkey::conflict(binds, free).isEmpty());
     }
 
@@ -140,7 +132,7 @@ private slots:
         settings.fixedPosition = true;
         settings.x = 300;
         settings.y = -20;
-        settings.hotkeys = {{Hotkey::Super | Hotkey::Shift, QStringLiteral("C")},
+        settings.hotkeys = {{0u, QStringLiteral("C")},
                             {0u, QStringLiteral("F12")}};
 
         QString error;
@@ -157,7 +149,7 @@ private slots:
         QCOMPARE(loaded.x, 300);
         QCOMPARE(loaded.y, -20);
         QCOMPARE(loaded.hotkeys.size(), 2);
-        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
         QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F12"));
@@ -172,7 +164,7 @@ private slots:
         QCOMPARE(loaded.delay, 0);
         QCOMPARE(loaded.hotkeys.size(), 1);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QCOMPARE(loaded.hotkeys[0].mods, 0u);
     }
 
     void settingsKeepTheDefaultHotkeyWhenTheFileHasNone()
@@ -188,7 +180,7 @@ private slots:
         QCOMPARE(loaded.interval, 25);
         QCOMPARE(loaded.hotkeys.size(), 1);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
+        QCOMPARE(loaded.hotkeys[0].mods, 0u);
     }
 
     void settingsLoadTheOldSingleHotkey()
@@ -202,7 +194,7 @@ private slots:
 
         const Settings loaded = Settings::load(path);
         QCOMPARE(loaded.hotkeys.size(), 1);
-        QCOMPARE(loaded.hotkeys[0].mods, 5u);
+        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
     }
 
@@ -225,7 +217,9 @@ private slots:
 
         const Settings loaded = Settings::load(path);
         QCOMPARE(loaded.hotkeys.size(), 3);
+        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
+        QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F10"));
         QCOMPARE(loaded.hotkeys[2].key, QStringLiteral("F11"));
     }
@@ -261,16 +255,16 @@ private slots:
         QCOMPARE(backend.bindings().size(), 2);
         QVERIFY(!backend.bindings()[1].toMap().value("set").toBool());
 
-        QVERIFY(backend.setBindingKey(1, Qt::Key_F10, Qt::MetaModifier));
+        QVERIFY(backend.setBindingKey(1, Qt::Key_F10));
         QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
-                 QStringLiteral("SUPER + F10"));
+                 QStringLiteral("F10"));
         QVERIFY(backend.error().isEmpty());
         QVERIFY(!backend.feedback().isEmpty());
 
         Backend again(options);
         QCOMPARE(again.bindings().size(), 2);
         QCOMPARE(again.bindings()[1].toMap().value("label").toString(),
-                 QStringLiteral("SUPER + F10"));
+                 QStringLiteral("F10"));
 
         again.removeBinding(1);
         QCOMPARE(again.bindings().size(), 1);
@@ -279,7 +273,7 @@ private slots:
         again.resetBindings();
         QCOMPARE(again.bindings().size(), 1);
         QCOMPARE(again.bindings()[0].toMap().value("label").toString(),
-                 QStringLiteral("SUPER + SHIFT + F9"));
+                 QStringLiteral("F9"));
     }
 
     void duplicateBindingsAreRejected()
@@ -294,12 +288,11 @@ private slots:
         Backend backend(options);
         QCOMPARE(backend.addBinding(), 1);
 
-        QVERIFY(!backend.setBindingKey(1, Qt::Key_F9,
-                                       Qt::MetaModifier | Qt::ShiftModifier));
+        QVERIFY(!backend.setBindingKey(1, Qt::Key_F9));
         QVERIFY(backend.error().contains(QStringLiteral("already used")));
         QVERIFY(!backend.bindings()[1].toMap().value("set").toBool());
 
-        QVERIFY(backend.setBindingKey(1, Qt::Key_F10, Qt::NoModifier));
+        QVERIFY(backend.setBindingKey(1, Qt::Key_F10));
         QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
                  QStringLiteral("F10"));
         QVERIFY(backend.error().isEmpty());
@@ -316,15 +309,42 @@ private slots:
         options.globalHotkeys = false;
 
         Backend backend(options);
-        QVERIFY(!backend.singleKeyBinding());
+        QVERIFY(backend.singleKeyBinding()); // the default F9 is a single key
         QCOMPARE(backend.addBinding(), 1);
-        QVERIFY(backend.setBindingKey(1, Qt::Key_Z, Qt::NoModifier));
+        QVERIFY(backend.setBindingKey(1, Qt::Key_Z));
         QVERIFY(backend.singleKeyBinding());
 
         Backend again(options);
         QVERIFY(again.singleKeyBinding());
         QCOMPARE(again.bindings()[1].toMap().value("label").toString(),
                  QStringLiteral("Z"));
+    }
+
+    void specialLocalKeysAreDetected()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+
+        Backend backend(options);
+        QVERIFY(!backend.spaceKeyBound());
+        QVERIFY(!backend.quitKeyBound());
+        QCOMPARE(backend.addBinding(), 1);
+
+        QVERIFY(backend.setBindingKey(1, Qt::Key_Space));
+        QVERIFY(backend.spaceKeyBound());
+        QVERIFY(!backend.quitKeyBound());
+
+        QVERIFY(backend.setBindingKey(1, Qt::Key_Q));
+        QVERIFY(backend.quitKeyBound());
+        QVERIFY(!backend.spaceKeyBound());
+
+        QVERIFY(backend.setBindingKey(1, Qt::Key_Escape));
+        QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
+                 QStringLiteral("Escape"));
     }
 
     void atMostThreeBindings()

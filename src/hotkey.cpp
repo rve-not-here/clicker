@@ -95,23 +95,12 @@ bool isModifierKey(int key) {
 
 } // namespace
 
-Hotkey::Key Hotkey::fromQt(int key, int modifiers) {
+Hotkey::Key Hotkey::fromQt(int key) {
     Key result;
     if (isModifierKey(key))
         return result;
 
     result.key = keyName(key);
-    if (result.key.isEmpty())
-        return result;
-
-    if (modifiers & Qt::ShiftModifier)
-        result.mods |= Shift;
-    if (modifiers & Qt::ControlModifier)
-        result.mods |= Ctrl;
-    if (modifiers & Qt::AltModifier)
-        result.mods |= Alt;
-    if (modifiers & Qt::MetaModifier)
-        result.mods |= Super;
     return result;
 }
 
@@ -131,7 +120,7 @@ QString Hotkey::hyprKeys(const Key &key) {
 }
 
 QString Hotkey::label(const Key &key) {
-    return hyprKeys(key);
+    return key.key;
 }
 
 QString Hotkey::luaString(const QString &value) {

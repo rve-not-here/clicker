@@ -34,13 +34,28 @@ ApplicationWindow {
     function beginCapture(index) {
         captureIndex = index
         backend.clearError()
+        backend.beginKeyCapture()
         capturing = true
     }
 
-    function cancelCapture() {
+    function finishCapture() {
         capturing = false
         captureIndex = -1
+        backend.endKeyCapture()
+    }
+
+    function cancelCapture() {
+        const wasCapturing = capturing
+        capturing = false
+        captureIndex = -1
+        if (wasCapturing)
+            backend.endKeyCapture()
         backend.clearError()
+    }
+
+    function assignEscape() {
+        if (backend.setBindingKey(captureIndex, Qt.Key_Escape))
+            finishCapture()
     }
 
     function handleCaptureKey(event) {
@@ -60,10 +75,8 @@ ApplicationWindow {
             event.accepted = true
             return
         }
-        if (backend.setBindingKey(captureIndex, event.key, event.modifiers)) {
-            capturing = false
-            captureIndex = -1
-        }
+        if (backend.setBindingKey(captureIndex, event.key))
+            finishCapture()
         event.accepted = true
     }
 
@@ -149,12 +162,13 @@ ApplicationWindow {
         sequence: "Space"
         context: Qt.ApplicationShortcut
         enabled: !win.capturing && !win.helpVisible && !win.fieldFocused
+                 && !backend.spaceKeyBound
         onActivated: backend.toggle()
     }
     Shortcut {
         sequence: "Q"
         context: Qt.ApplicationShortcut
-        enabled: !win.capturing && !win.fieldFocused
+        enabled: !win.capturing && !win.fieldFocused && !backend.quitKeyBound
         onActivated: backend.quit()
     }
     Shortcut {
@@ -693,7 +707,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Press a key combination")
+                text: qsTr("Press a key")
                 color: win.fg
                 font.pixelSize: 20
                 font.weight: Font.DemiBold
@@ -703,7 +717,7 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: backend.error.length > 0 ? backend.error
-                                                : qsTr("Hold Ctrl, Alt, or Super and press a key.")
+                                                : qsTr("Press a single key. It will be grabbed globally while Clicker runs.")
                 color: backend.error.length > 0 ? "#ffb4b4" : win.muted
                 font.pixelSize: 13
             }
@@ -713,6 +727,12 @@ ApplicationWindow {
                 text: qsTr("Esc cancels")
                 color: win.muted
                 font.pixelSize: 11
+            }
+            TextButton {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Bind Escape instead")
+                enabled: win.captureIndex >= 0
+                onClicked: win.assignEscape()
             }
         }
     }

@@ -34,6 +34,8 @@ class Backend : public QObject {
 
     Q_PROPERTY(QVariantList bindings READ bindings NOTIFY bindingsChanged)
     Q_PROPERTY(bool singleKeyBinding READ singleKeyBinding NOTIFY bindingsChanged)
+    Q_PROPERTY(bool spaceKeyBound READ spaceKeyBound NOTIFY bindingsChanged)
+    Q_PROPERTY(bool quitKeyBound READ quitKeyBound NOTIFY bindingsChanged)
     Q_PROPERTY(bool hotkeysSupported READ hotkeysSupported CONSTANT)
     Q_PROPERTY(QString hotkeyBackend READ hotkeyBackend CONSTANT)
     Q_PROPERTY(QString feedback READ feedback NOTIFY feedbackChanged)
@@ -69,6 +71,8 @@ public:
 
     QVariantList bindings() const;
     bool singleKeyBinding() const;
+    bool spaceKeyBound() const;
+    bool quitKeyBound() const;
     bool hotkeysSupported() const;
     QString hotkeyBackend() const;
     QString feedback() const { return m_feedback; }
@@ -94,8 +98,10 @@ public:
 
     Q_INVOKABLE int addBinding();
     Q_INVOKABLE void removeBinding(int index);
-    Q_INVOKABLE bool setBindingKey(int index, int key, int modifiers);
+    Q_INVOKABLE bool setBindingKey(int index, int key);
     Q_INVOKABLE void resetBindings();
+    Q_INVOKABLE void beginKeyCapture();
+    Q_INVOKABLE void endKeyCapture();
     Q_INVOKABLE void clearError();
 
 signals:
@@ -121,6 +127,7 @@ private:
     bool save();
 
     bool applyHotkeys(const QList<Hotkey::Key> &keys, QString *error);
+    bool hasKey(const QString &name) const;
     void setError(const QString &text);
     void setFeedback(const QString &text);
 
@@ -144,6 +151,7 @@ private:
 
     bool m_hyprAvailable = false;
     bool m_windowRuleAdded = false;
+    bool m_captureActive = false;
     QTimer m_startTimer;
     QTimer m_feedbackTimer;
     QTimer m_positionWatch;

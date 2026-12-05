@@ -17,7 +17,7 @@ struct Settings {
     bool fixedPosition = false;
     int x = 0;
     int y = 0;
-    QList<Hotkey::Key> hotkeys = {{Hotkey::Super | Hotkey::Shift, QStringLiteral("F9")}};
+    QList<Hotkey::Key> hotkeys = {{0u, QStringLiteral("F9")}};
 
     static QString defaultPath();
     static Settings load(const QString &path);

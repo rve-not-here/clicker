@@ -15,9 +15,8 @@ window.
   target window or move the pointer first.
 - A fixed position, re-asserted while clicking so the pointer stays put.
 - A compact floating window, centered instead of tiled on Hyprland.
-- Up to three bindable global shortcuts: full combinations or single keys.
-  Single keys are grabbed globally, so they take over that key while Clicker
-  is running.
+- Up to three bindable single-key global shortcuts. Each key is grabbed
+  globally, so it takes over that key while Clicker is running.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
 - Command-line control for scripts.
@@ -66,13 +65,14 @@ Set **Delay** to a number of seconds to get a countdown before the first
 click. The window shows the remaining seconds, and **Cancel** (or **Space**)
 stops the countdown. A delay of 0 starts immediately.
 
-Clicker manages up to three global shortcuts in **Custom Key Bindings**. The
-default is **Super+Shift+F9**. Click **Set Key** and press a combination or a
-single key; **Esc** cancels capture. A single-key shortcut takes over that key
-in every application while Clicker is running, and the bindings section shows
-a warning when one is set. Use **Add Binding** for another slot, **Remove** to
-delete one, and **Reset to Default** to restore the default. A chord can only
-be assigned once, and Clicker reports a duplicate before saving it.
+Clicker manages up to three single-key global shortcuts in **Custom Key
+Bindings**. The default is **F9**. Click **Set Key** and press one key; no
+modifiers are required or recorded. **Esc** cancels capture, and the
+**Bind Escape instead** button assigns Escape itself. A shortcut takes over
+that key in every application while Clicker is running, and the bindings
+section warns you. Use **Add Binding** for another slot, **Remove** to delete
+one, and **Reset to Default** to restore the default. A key can only be
+assigned once, and Clicker reports a duplicate before saving it.
 
 On Hyprland the shortcuts are runtime bindings, and Clicker restores them when
 a config reload drops them. On X11 they are root-window key grabs. On other
