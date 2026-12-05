@@ -43,6 +43,29 @@ compiler. The libX11 development files are optional; when present, Clicker
 enables X11 global shortcuts. `./bin/test` builds and runs the unit tests
 offscreen.
 
+### Updating
+
+From your Clicker checkout, rebuild and install the newest package:
+
+```sh
+cd /path/to/clicker
+git pull
+cd pkgbuild
+makepkg -f
+sudo pacman -U "$(ls -t clicker-[0-9]*-x86_64.pkg.tar.zst | head -n1)"
+```
+
+Quit Clicker completely and launch it again afterwards; a running process
+keeps using the old binary. Check the installed and running versions with:
+
+```sh
+pacman -Q clicker
+clicker --version
+```
+
+`makepkg -si` builds and installs in one step. `sudo` is only needed for the
+package installation; Clicker itself runs as your user.
+
 ### Permission for the virtual mouse
 
 Clicker creates a mouse through `/dev/uinput`. The package installs a udev rule
