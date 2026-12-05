@@ -88,7 +88,7 @@ int main(int argc, char *argv[]) {
     }
     if (arguments.contains("--version")) {
         QTextStream out(stdout);
-        out << "clicker 1.1.2\n";
+        out << "clicker 1.2.0\n";
         return 0;
     }
 
@@ -123,7 +123,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("clicker"));
-    app.setApplicationVersion(QStringLiteral("1.1.2"));
+    app.setApplicationVersion(QStringLiteral("1.2.0"));
     app.setDesktopFileName(QStringLiteral("clicker"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("clicker")));
 
@@ -191,6 +191,8 @@ int main(int argc, char *argv[]) {
                 } else if (command == QStringLiteral("status")) {
                     QJsonObject status;
                     status.insert(QStringLiteral("running"), true);
+                    status.insert(QStringLiteral("mode"), backend.mode());
+                    status.insert(QStringLiteral("automationRunning"), backend.running());
                     status.insert(QStringLiteral("clicking"), backend.clicking());
                     status.insert(QStringLiteral("starting"), backend.starting());
                     status.insert(QStringLiteral("countdown"), backend.countdown());
@@ -206,6 +208,18 @@ int main(int argc, char *argv[]) {
                     if (!hotkeys.isEmpty())
                         status.insert(QStringLiteral("hotkey"), hotkeys.first());
                     status.insert(QStringLiteral("hotkeyBackend"), backend.hotkeyBackend());
+                    status.insert(QStringLiteral("keying"), backend.keying());
+                    status.insert(QStringLiteral("keyPresses"), backend.keyPresses());
+                    status.insert(QStringLiteral("keyInterval"), backend.keyInterval());
+                    QJsonArray autoKeys;
+                    for (const QVariant &value : backend.autoKeys()) {
+                        const QVariantMap key = value.toMap();
+                        if (key.value(QStringLiteral("set")).toBool())
+                            autoKeys.append(key.value(QStringLiteral("label")).toString());
+                    }
+                    status.insert(QStringLiteral("autoKeys"), autoKeys);
+                    status.insert(QStringLiteral("soberFocused"), backend.soberFocused());
+                    status.insert(QStringLiteral("autoKeyAvailable"), backend.autoKeyAvailable());
                     status.insert(QStringLiteral("hyprland"), backend.hyprAvailable());
                     status.insert(QStringLiteral("error"), backend.error());
                     socket->write(QJsonDocument(status).toJson(QJsonDocument::Compact));

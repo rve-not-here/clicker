@@ -1,5 +1,5 @@
 pkgname=clicker
-pkgver=1.1.2
+pkgver=1.2.0
 pkgrel=1
 pkgdesc="Autoclicker with global shortcuts for Hyprland and X11"
 arch=('x86_64' 'aarch64')

@@ -1,23 +1,21 @@
 # Clicker
 
-A small autoclicker for Linux, built for Hyprland and Omarchy, with X11
-support as well. It clicks the real mouse through `/dev/uinput`, so it works
-in every application, and it registers global shortcuts with Hyprland on
-Wayland or XGrabKey on X11 so you can start and stop it without touching the
-window.
+A small Linux automation tool with two independent modes. **Auto Clicker**
+clicks the real mouse, and **Auto Key** presses configured keys for you. Both
+use `/dev/uinput`, so they work in any application. Auto Clicker can register
+global single-key shortcuts with Hyprland on Wayland or XGrabKey on X11; Auto
+Key only types while Sober/Roblox is focused.
 
 ## Features
 
-- Interval in milliseconds, plus optional random jitter.
-- Left, right, or middle button; single or double clicks.
-- A click limit, or unlimited clicking.
-- An optional countdown before clicking starts, so you can switch to the
-  target window or move the pointer first.
-- A fixed position, re-asserted while clicking so the pointer stays put.
+- Two exclusive modes: **Auto Clicker** and **Auto Key**. Only one can run.
+- Auto Clicker: interval, random jitter, mouse button, double click, limit,
+  countdown delay, and fixed position.
+- Auto Key: up to three single keys and a press interval. It presses one key
+  per interval, in order, only while Sober/Roblox is focused.
+- Up to three bindable single-key global shortcuts for Auto Clicker. Each key
+  is grabbed globally, so it takes over that key while Clicker is running.
 - A compact floating window, centered instead of tiled on Hyprland.
-- Up to three bindable single-key global shortcuts. Each key is grabbed
-  globally, so it takes over that key while Clicker is running.
-- Shortcuts fire while Sober/Roblox has focus on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
 - Command-line control for scripts.
@@ -66,10 +64,10 @@ clicker --version
 `makepkg -si` builds and installs in one step. `sudo` is only needed for the
 package installation; Clicker itself runs as your user.
 
-### Permission for the virtual mouse
+### Permission for virtual input
 
-Clicker creates a mouse through `/dev/uinput`. The package installs a udev rule
-that grants the active desktop user access:
+Clicker creates a virtual mouse and keyboard through `/dev/uinput`. The package
+installs a udev rule that grants the active desktop user access:
 
 ```
 KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
@@ -82,26 +80,42 @@ After installing, unplug and replug nothing — just log out and back in, or run
 ## Use
 
 Launch Clicker from the app launcher, or run `clicker`. It opens as a small
-floating window centered on the screen. Click **Start**, or press **Space**.
-To stop, click **Stop** or press **Space** again.
+floating window centered on the screen. Choose **Auto Clicker** or **Auto Key**
+at the top, then click **Start** or press **Space** to run the selected mode.
+Click **Stop** or press **Space** again to stop it. Switching modes stops the
+previous mode before the other can start.
 
-Set **Delay** to a number of seconds to get a countdown before the first
-click. The window shows the remaining seconds, and **Cancel** (or **Space**)
-stops the countdown. A delay of 0 starts immediately.
+#### Auto Clicker
 
-Clicker manages up to three single-key global shortcuts in **Custom Key
-Bindings**. The default is **F9**. Click **Set Key** and press one key; no
-modifiers are required or recorded. **Esc** cancels capture, and the
-**Bind Escape instead** button assigns Escape itself. A shortcut takes over
-that key in every application while Clicker is running, and the bindings
-section warns you. Use **Add Binding** for another slot, **Remove** to delete
-one, and **Reset to Default** to restore the default. A key can only be
-assigned once, and Clicker reports a duplicate before saving it.
+Set **Interval** and optional jitter, choose the mouse button, and set a click
+limit or leave it unlimited. **Delay** adds a countdown before the first click;
+the window shows the remaining seconds, and **Cancel** (or **Space**) stops
+the countdown.
 
-On Hyprland the shortcuts are runtime bindings, and Clicker restores them when
-a config reload drops them. On X11 they are root-window key grabs. On other
-Wayland compositors Clicker shows **Unavailable**; bind `clicker --toggle` in
-the desktop's own shortcut settings instead.
+**Custom Key Bindings** manages up to three single-key global shortcuts that
+start or stop Auto Clicker. The default is **F9**. Click **Set Key** and press
+one key; no modifiers are required or recorded. **Esc** cancels capture, and
+**Bind Escape instead** assigns Escape itself. A shortcut takes over that key
+in every application while Auto Clicker is running, and the bindings section
+warns you. Use **Add Binding** for another slot, **Remove** to delete one, and
+**Reset to Default** to restore the default. A key can only be assigned once.
+
+On Hyprland these are runtime bindings, and Clicker restores them when a config
+reload drops them. On X11 they are root-window key grabs. On other Wayland
+compositors Clicker shows **Unavailable**; bind `clicker --toggle` in the
+desktop's own shortcut settings instead.
+
+#### Auto Key
+
+Select **Auto Key**, then use **Add Key** and **Set Key** to configure up to
+three single keys. Set the **Interval** between presses. Auto Key presses one
+configured key per interval, cycling through the list in order.
+
+Auto Key only runs while the **Sober/Roblox** window is focused. If focus moves
+to any other window, key presses stop immediately and the status changes to
+**Waiting for Sober**. The global shortcuts from Auto Clicker are paused in
+Auto Key mode, so the configured keys are not grabbed across the desktop.
+Auto Key never grabs mouse buttons or performs invasive input monitoring.
 
 Fixed position moves the pointer to the saved spot before clicking and keeps it
 there while clicking runs. Use the crosshair button next to **Position** (hover
@@ -109,20 +123,22 @@ it for the tooltip) to capture the current pointer position.
 
 ### Sober and Roblox
 
-Sober runs Roblox as a native Wayland window (`org.vinegarhq.Sober`). On
-Hyprland, Clicker registers compositor shortcuts, so a bound key fires while
-Roblox has focus and does not require the Clicker window to be focused. This
-was verified with Z, X, and C while Sober was focused, including fullscreen.
+Sober runs Roblox as a native Wayland window (`org.vinegarhq.Sober`). Clicker
+watches the active Hyprland window and enables Auto Key only while Sober has
+focus, including fullscreen. This was verified with Z, X, and C while Sober
+was focused. Auto Key sends keys through a virtual keyboard, so it does not
+need to grab those keys across the desktop and does not require the Clicker
+window to be focused.
 
-A single-key shortcut is consumed globally: while Clicker runs, Roblox does
-not receive that key. That is the tradeoff of binding Z/X/C. Prefer keys such
-as F6-F8 if the game uses letter keys. Clicker never grabs mouse buttons or
-monitors raw input.
+Auto Clicker's global shortcuts also work while Sober is focused because they
+are compositor bindings. Those shortcuts are consumed globally, so Roblox does
+not receive a bound key while Auto Clicker mode is active. Prefer F6-F8 if the
+game uses letter keys.
 
-On a native X11 session the same keys are grabbed with XGrabKey. Clicker
-deliberately does not claim X11 support under Wayland/XWayland, where such
-grabs are not system-wide. Global shortcuts on other Wayland compositors are
-reported as unavailable rather than claimed as working.
+On a native X11 session Auto Key asks X11 which window has focus. Clicker does
+not claim X11 global-shortcut support under Wayland/XWayland, where such grabs
+are not system-wide. Auto Key on other Wayland compositors is reported as
+unavailable rather than claimed as working.
 
 Keyboard shortcuts in the window:
 
@@ -137,9 +153,9 @@ Keyboard shortcuts in the window:
 
 ```sh
 clicker            # open the window (or raise the running one)
-clicker --toggle   # start, or stop if already clicking
-clicker --start    # start clicking
-clicker --stop     # stop clicking
+clicker --toggle   # start or stop the selected mode
+clicker --start    # start the selected mode
+clicker --stop     # stop the selected mode
 clicker --show     # bring the window back, launching it if needed
 clicker --status   # print the running instance's state as JSON
 ```
@@ -161,10 +177,13 @@ there is none.
 
 - Wayland does not let ordinary applications click, so Clicker writes to
   `/dev/uinput`, the kernel's input injection interface. Nothing runs as root.
-- Global shortcuts use Hyprland's runtime bindings on Wayland and XGrabKey on
-  X11. Other Wayland compositors are reported as unavailable rather than
-  pretending a shortcut works; bind `clicker --toggle` in the desktop's
-  shortcut settings. Fixed position remains Hyprland-only.
+- Auto Clicker's global shortcuts use Hyprland's runtime bindings on Wayland
+  and XGrabKey on X11. They are paused automatically in Auto Key mode. Other
+  Wayland compositors are reported as unavailable rather than pretending a
+  shortcut works; bind `clicker --toggle` in the desktop's shortcut settings.
+  Fixed position remains Hyprland-only.
+- Auto Key uses a virtual keyboard and Sober focus tracking. It never grabs
+  the configured keys globally; when Sober loses focus, it stops pressing.
 - Double click counts as two clicks toward a limit.
 - On Hyprland, Clicker adds a named runtime window rule so the window opens
   floating, centered, and at its compact size. The rule is disabled on exit.

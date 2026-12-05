@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -35,6 +36,11 @@ struct Key {
 Key fromQt(int key);
 QString label(const Key &key);
 QString hyprKeys(const Key &key);
+
+// Linux evdev key code used by the Auto Key virtual keyboard. Returns 0 when
+// the key has no mapping.
+int linuxKeyCode(const QString &name);
+QList<int> linuxKeyCodes();
 
 QString luaString(const QString &value);
 QString shellQuote(const QString &value);

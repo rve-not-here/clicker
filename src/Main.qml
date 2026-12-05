@@ -6,9 +6,9 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     width: 410
-    height: 620
+    height: 680
     minimumWidth: 390
-    minimumHeight: 500
+    minimumHeight: 520
     visible: true
     flags: Qt.Tool
     title: qsTr("Clicker")
@@ -26,13 +26,19 @@ ApplicationWindow {
 
     property bool capturing: false
     property int captureIndex: -1
+    property string captureKind: "shortcut"
     property bool helpVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
                                 || limitField.activeFocus || delayField.activeFocus
+                                || keyIntervalField.activeFocus
                                 || xField.activeFocus || yField.activeFocus
-    readonly property bool busy: backend.clicking || backend.starting
-    function beginCapture(index) {
+    readonly property bool keyMode: backend.mode === "key"
+    readonly property bool busy: backend.clicking || backend.starting || backend.keying
+    readonly property bool waitingForKey: backend.keying && !backend.soberFocused
+
+    function beginCapture(index, kind) {
         captureIndex = index
+        captureKind = kind
         backend.clearError()
         backend.beginKeyCapture()
         capturing = true
@@ -53,9 +59,16 @@ ApplicationWindow {
         backend.clearError()
     }
 
-    function assignEscape() {
-        if (backend.setBindingKey(captureIndex, Qt.Key_Escape))
+    function assignCaptureKey(key) {
+        const accepted = captureKind === "autokey"
+                         ? backend.setAutoKey(captureIndex, key)
+                         : backend.setBindingKey(captureIndex, key)
+        if (accepted)
             finishCapture()
+    }
+
+    function assignEscape() {
+        assignCaptureKey(Qt.Key_Escape)
     }
 
     function handleCaptureKey(event) {
@@ -75,8 +88,7 @@ ApplicationWindow {
             event.accepted = true
             return
         }
-        if (backend.setBindingKey(captureIndex, event.key))
-            finishCapture()
+        assignCaptureKey(event.key)
         event.accepted = true
     }
 
@@ -206,7 +218,7 @@ ApplicationWindow {
         ColumnLayout {
             id: pageContent
             x: (page.width - width) / 2
-            y: Math.max(0, (page.height - implicitHeight) / 2)
+            y: 0
             width: Math.min(page.width - 20, 600)
             spacing: 8
 
@@ -225,9 +237,11 @@ ApplicationWindow {
                     implicitWidth: statusRow.implicitWidth + 18
                     implicitHeight: 22
                     radius: Math.min(4, theme.radius)
-                    color: backend.clicking ? "#17251a" : backend.starting ? "#2a2412" : win.surface
+                    color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#17251a"
+                           : (backend.starting || backend.keying) ? "#2a2412" : win.surface
                     border.width: 1
-                    border.color: backend.clicking ? "#3f8f4f" : backend.starting ? "#8a7420" : win.line
+                    border.color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#3f8f4f"
+                                  : (backend.starting || backend.keying) ? "#8a7420" : win.line
 
                     RowLayout {
                         id: statusRow
@@ -238,13 +252,19 @@ ApplicationWindow {
                             width: 6
                             height: 6
                             radius: 3
-                            color: backend.clicking ? "#5bd66f" : backend.starting ? theme.accent : win.muted
+                            color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#5bd66f"
+                                   : (backend.starting || backend.keying) ? theme.accent : win.muted
                         }
                         Label {
-                            text: backend.clicking ? qsTr("Running")
-                                  : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
-                                                     : qsTr("Idle")
-                            color: backend.clicking ? "#8fe39a" : backend.starting ? theme.accent : win.muted
+                            text: backend.mode === "clicker"
+                                  ? (backend.clicking ? qsTr("Running")
+                                     : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
+                                                        : qsTr("Idle"))
+                                  : (backend.keying ? (backend.soberFocused ? qsTr("Running")
+                                                                            : qsTr("Waiting for Sober"))
+                                                    : qsTr("Idle"))
+                            color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#8fe39a"
+                                   : (backend.starting || backend.keying) ? theme.accent : win.muted
                             font.pixelSize: 11
                         }
                     }
@@ -283,11 +303,36 @@ ApplicationWindow {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                ButtonGroup { id: modeGroup }
+
+                ChoiceButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Auto Clicker")
+                    checked: backend.mode === "clicker"
+                    ButtonGroup.group: modeGroup
+                    onClicked: backend.setMode("clicker")
+                }
+                ChoiceButton {
+                    Layout.fillWidth: true
+                    text: qsTr("Auto Key")
+                    checked: backend.mode === "key"
+                    ButtonGroup.group: modeGroup
+                    onClicked: backend.setMode("key")
+                }
+            }
+
             Button {
                 id: startButton
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
                 focusPolicy: Qt.NoFocus
+                enabled: backend.keying || backend.mode === "clicker"
+                         || (backend.autoKeyAvailable && backend.autoKeys.length > 0)
+                opacity: enabled ? 1 : 0.55
                 onClicked: backend.toggle()
 
                 background: Rectangle {
@@ -303,16 +348,15 @@ ApplicationWindow {
                         spacing: 10
 
                         Rectangle {
-                            visible: backend.clicking
+                            visible: backend.clicking || backend.keying
                             width: 12
                             height: 12
                             radius: 2
                             color: theme.accent
                         }
                         Text {
-                            text: backend.clicking ? qsTr("Stop")
-                                  : backend.starting ? qsTr("Cancel")
-                                                     : qsTr("Start")
+                            text: backend.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
+                                               : qsTr("Start")
                             color: win.busy ? theme.accent : theme.accentForeground
                             font.pixelSize: 17
                             font.weight: Font.DemiBold
@@ -323,14 +367,18 @@ ApplicationWindow {
 
             Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("%n clicks", "", backend.clicks)
-                color: backend.clicks > 0 ? win.fg : win.muted
+                text: backend.mode === "clicker"
+                      ? qsTr("%n clicks", "", backend.clicks)
+                      : qsTr("%n key presses", "", backend.keyPresses)
+                color: (backend.mode === "clicker" ? backend.clicks : backend.keyPresses) > 0
+                       ? win.fg : win.muted
                 font.pixelSize: 12
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
+                visible: backend.mode === "clicker"
                 implicitHeight: settingsColumn.implicitHeight + 24
                 color: win.surface
                 radius: Math.min(6, theme.radius)
@@ -542,6 +590,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
+                visible: backend.mode === "clicker"
                 implicitHeight: bindingsColumn.implicitHeight + 24
                 color: win.surface
                 radius: Math.min(6, theme.radius)
@@ -602,8 +651,8 @@ ApplicationWindow {
                                 color: win.inset
                                 radius: Math.min(4, theme.radius)
                                 border.width: 1
-                                border.color: win.capturing && win.captureIndex === index
-                                              ? theme.accent : win.line
+                                border.color: win.capturing && win.captureKind === "shortcut"
+                                              && win.captureIndex === index ? theme.accent : win.line
 
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -616,7 +665,7 @@ ApplicationWindow {
                             }
                             TextButton {
                                 text: qsTr("Set Key")
-                                onClicked: win.beginCapture(index)
+                                onClicked: win.beginCapture(index, "shortcut")
                             }
                             TextButton {
                                 text: qsTr("Remove")
@@ -642,7 +691,7 @@ ApplicationWindow {
                             onClicked: {
                                 var index = backend.addBinding()
                                 if (index >= 0)
-                                    win.beginCapture(index)
+                                    win.beginCapture(index, "shortcut")
                             }
                         }
                         Item { Layout.fillWidth: true }
@@ -654,9 +703,160 @@ ApplicationWindow {
                 }
             }
 
+            Rectangle {
+                Layout.fillWidth: true
+                visible: backend.mode === "key"
+                implicitHeight: autoKeyColumn.implicitHeight + 24
+                color: win.surface
+                radius: Math.min(6, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: autoKeyColumn
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Label {
+                            text: qsTr("Auto Key")
+                            color: win.fg
+                            font.pixelSize: 13
+                            font.weight: Font.DemiBold
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: backend.autoKeyAvailable ? qsTr("Sober only") : qsTr("Unavailable")
+                            color: win.muted
+                            font.pixelSize: 11
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Presses one key per interval, in order. Only while Sober/Roblox is focused.")
+                        color: win.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Label {
+                            text: qsTr("Interval")
+                            color: win.muted
+                            font.pixelSize: 12
+                            Layout.preferredWidth: 68
+                        }
+                        NumberField {
+                            id: keyIntervalField
+                            value: backend.keyInterval
+                            from: 1
+                            to: 60000
+                            onCommitted: backend.setKeyInterval(amount)
+                        }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Label {
+                        text: qsTr("Keys")
+                        color: win.muted
+                        font.pixelSize: 12
+                    }
+
+                    Repeater {
+                        model: backend.autoKeys
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                color: win.inset
+                                radius: Math.min(4, theme.radius)
+                                border.width: 1
+                                border.color: win.capturing && win.captureKind === "autokey"
+                                              && win.captureIndex === index ? theme.accent : win.line
+
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 8
+                                    text: modelData.set ? modelData.label : qsTr("Not set")
+                                    color: modelData.set ? win.fg : win.muted
+                                    font.pixelSize: 11
+                                }
+                            }
+                            TextButton {
+                                text: qsTr("Set Key")
+                                onClicked: win.beginCapture(index, "autokey")
+                            }
+                            TextButton {
+                                text: qsTr("Remove")
+                                onClicked: backend.removeAutoKey(index)
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.feedback.length > 0
+                        text: backend.feedback
+                        color: "#8fe39a"
+                        font.pixelSize: 10
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        TextButton {
+                            text: qsTr("Add Key")
+                            enabled: backend.autoKeys.length < 3
+                            onClicked: {
+                                var index = backend.addAutoKey()
+                                if (index >= 0)
+                                    win.beginCapture(index, "autokey")
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            visible: backend.keying && !backend.soberFocused
+                            text: qsTr("Waiting for Sober")
+                            color: "#d9b45a"
+                            font.pixelSize: 10
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !backend.autoKeyAvailable
+                        text: qsTr("Auto Key needs Hyprland or X11 focus detection.")
+                        color: "#d9b45a"
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Global hotkeys are paused in Auto Key mode.")
+                        color: win.muted
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
             Label {
                 Layout.fillWidth: true
-                visible: !backend.hotkeysSupported
+                visible: backend.mode === "clicker" && !backend.hotkeysSupported
                 text: qsTr("Global shortcuts are not available in this session. Use the Start button, or bind clicker --toggle in your desktop's shortcut settings.")
                 color: win.muted
                 font.pixelSize: 10
@@ -700,7 +900,9 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 visible: win.captureIndex >= 0
-                text: qsTr("Shortcut %1").arg(win.captureIndex + 1)
+                text: win.captureKind === "autokey"
+                      ? qsTr("Auto Key %1").arg(win.captureIndex + 1)
+                      : qsTr("Shortcut %1").arg(win.captureIndex + 1)
                 color: theme.accent
                 font.pixelSize: 12
             }
@@ -717,7 +919,9 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: backend.error.length > 0 ? backend.error
-                                                : qsTr("Press a single key. It will be grabbed globally while Clicker runs.")
+                      : win.captureKind === "autokey"
+                        ? qsTr("Press a single key to auto-press while Sober is focused.")
+                        : qsTr("Press a single key. It will be grabbed globally while Clicker runs.")
                 color: backend.error.length > 0 ? "#ffb4b4" : win.muted
                 font.pixelSize: 13
             }

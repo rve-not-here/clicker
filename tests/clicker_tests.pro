@@ -1,4 +1,4 @@
-QT += core gui testlib
+QT += core gui network testlib
 
 CONFIG += c++17 testcase
 TARGET = clicker_tests
@@ -12,16 +12,20 @@ unix:packagesExist(x11) {
 INCLUDEPATH += ../src
 
 HEADERS += \
+    ../src/autokeyloop.h \
     ../src/backend.h \
     ../src/clickloop.h \
     ../src/globalhotkeys.h \
     ../src/hotkey.h \
-    ../src/settings.h
+    ../src/settings.h \
+    ../src/soberfocus.h
 
 SOURCES += \
     clicker_tests.cpp \
+    ../src/autokeyloop.cpp \
     ../src/backend.cpp \
     ../src/clickloop.cpp \
     ../src/globalhotkeys.cpp \
     ../src/hotkey.cpp \
-    ../src/settings.cpp
+    ../src/settings.cpp \
+    ../src/soberfocus.cpp

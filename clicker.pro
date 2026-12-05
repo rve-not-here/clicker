@@ -10,21 +10,25 @@ unix:packagesExist(x11) {
 }
 
 HEADERS += \
+    src/autokeyloop.h \
     src/backend.h \
     src/clickloop.h \
     src/globalhotkeys.h \
     src/hotkey.h \
     src/settings.h \
+    src/soberfocus.h \
     src/theme.h \
     src/translator.h
 
 SOURCES += \
     src/main.cpp \
+    src/autokeyloop.cpp \
     src/backend.cpp \
     src/clickloop.cpp \
     src/globalhotkeys.cpp \
     src/hotkey.cpp \
     src/settings.cpp \
+    src/soberfocus.cpp \
     src/theme.cpp \
     src/translator.cpp
 

@@ -37,6 +37,7 @@ Settings Settings::load(const QString &path) {
     settings.doubleClick = object.value("doubleClick").toBool(settings.doubleClick);
     settings.limit = qBound(0, object.value("limit").toInt(settings.limit), 1000000000);
     settings.delay = qBound(0, object.value("delay").toInt(settings.delay), 60);
+    settings.keyInterval = qBound(1, object.value("keyInterval").toInt(settings.keyInterval), 60000);
     settings.fixedPosition = object.value("fixedPosition").toBool(settings.fixedPosition);
     settings.x = object.value("x").toInt(settings.x);
     settings.y = object.value("y").toInt(settings.y);
@@ -69,6 +70,25 @@ Settings Settings::load(const QString &path) {
         if (key.valid())
             settings.hotkeys.append(key);
     }
+
+    if (object.contains("autoKeys")) {
+        settings.autoKeys.clear();
+        QSet<QString> seen;
+        const QJsonArray array = object.value("autoKeys").toArray();
+        for (const QJsonValue &value : array) {
+            if (settings.autoKeys.size() >= 3)
+                break;
+            const QJsonObject keyObject = value.toObject();
+            const Hotkey::Key key{0u, keyObject.value("key").toString()};
+            if (key.valid()) {
+                const QString id = key.key.toLower();
+                if (seen.contains(id))
+                    continue;
+                seen.insert(id);
+            }
+            settings.autoKeys.append(key);
+        }
+    }
     return settings;
 }
 
@@ -87,6 +107,7 @@ bool Settings::save(const QString &path, QString *error) const {
     object.insert("doubleClick", doubleClick);
     object.insert("limit", limit);
     object.insert("delay", delay);
+    object.insert("keyInterval", keyInterval);
     object.insert("fixedPosition", fixedPosition);
     object.insert("x", x);
     object.insert("y", y);
@@ -98,6 +119,14 @@ bool Settings::save(const QString &path, QString *error) const {
         hotkeyArray.append(hotkeyObject);
     }
     object.insert("hotkeys", hotkeyArray);
+
+    QJsonArray autoKeyArray;
+    for (const Hotkey::Key &key : autoKeys) {
+        QJsonObject keyObject;
+        keyObject.insert("key", key.key);
+        autoKeyArray.append(keyObject);
+    }
+    object.insert("autoKeys", autoKeyArray);
 
     // Written beside the target and renamed, so a crash never leaves half a
     // config behind.

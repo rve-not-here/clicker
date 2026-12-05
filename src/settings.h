@@ -18,6 +18,8 @@ struct Settings {
     int x = 0;
     int y = 0;
     QList<Hotkey::Key> hotkeys = {{0u, QStringLiteral("F9")}};
+    QList<Hotkey::Key> autoKeys;
+    int keyInterval = 200; // milliseconds between Auto Key presses
 
     static QString defaultPath();
     static Settings load(const QString &path);

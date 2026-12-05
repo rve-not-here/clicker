@@ -1,10 +1,13 @@
 #include "hotkey.h"
 
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStringList>
 #include <Qt>
+
+#include <linux/input-event-codes.h>
 
 namespace {
 
@@ -121,6 +124,89 @@ QString Hotkey::hyprKeys(const Key &key) {
 
 QString Hotkey::label(const Key &key) {
     return key.key;
+}
+
+namespace {
+
+const int letterLinuxKeyCodes[26] = {
+    KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I,
+    KEY_J, KEY_K, KEY_L, KEY_M, KEY_N, KEY_O, KEY_P, KEY_Q, KEY_R,
+    KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z,
+};
+
+const QHash<QString, int> &namedLinuxKeyCodes() {
+    static const QHash<QString, int> codes = {
+        {QStringLiteral("space"), KEY_SPACE},
+        {QStringLiteral("Return"), KEY_ENTER},
+        {QStringLiteral("Tab"), KEY_TAB},
+        {QStringLiteral("BackSpace"), KEY_BACKSPACE},
+        {QStringLiteral("Escape"), KEY_ESC},
+        {QStringLiteral("Delete"), KEY_DELETE},
+        {QStringLiteral("Insert"), KEY_INSERT},
+        {QStringLiteral("Home"), KEY_HOME},
+        {QStringLiteral("End"), KEY_END},
+        {QStringLiteral("Prior"), KEY_PAGEUP},
+        {QStringLiteral("Next"), KEY_PAGEDOWN},
+        {QStringLiteral("left"), KEY_LEFT},
+        {QStringLiteral("right"), KEY_RIGHT},
+        {QStringLiteral("up"), KEY_UP},
+        {QStringLiteral("down"), KEY_DOWN},
+        {QStringLiteral("Print"), KEY_SYSRQ},
+        {QStringLiteral("Menu"), KEY_MENU},
+        {QStringLiteral("minus"), KEY_MINUS},
+        {QStringLiteral("equal"), KEY_EQUAL},
+        {QStringLiteral("bracketleft"), KEY_LEFTBRACE},
+        {QStringLiteral("bracketright"), KEY_RIGHTBRACE},
+        {QStringLiteral("backslash"), KEY_BACKSLASH},
+        {QStringLiteral("semicolon"), KEY_SEMICOLON},
+        {QStringLiteral("apostrophe"), KEY_APOSTROPHE},
+        {QStringLiteral("comma"), KEY_COMMA},
+        {QStringLiteral("period"), KEY_DOT},
+        {QStringLiteral("slash"), KEY_SLASH},
+        {QStringLiteral("grave"), KEY_GRAVE},
+    };
+    return codes;
+}
+
+} // namespace
+
+int Hotkey::linuxKeyCode(const QString &name) {
+    if (name.isEmpty())
+        return 0;
+
+    if (name.size() == 1) {
+        const QChar character = name.at(0).toUpper();
+        if (character >= QLatin1Char('A') && character <= QLatin1Char('Z'))
+            return letterLinuxKeyCodes[character.unicode() - QLatin1Char('A').unicode()];
+        if (character >= QLatin1Char('0') && character <= QLatin1Char('9')) {
+            return character == QLatin1Char('0')
+                       ? KEY_0
+                       : KEY_1 + (character.unicode() - QLatin1Char('1').unicode());
+        }
+    }
+
+    if (name.size() > 1 && name.at(0) == QLatin1Char('F')) {
+        bool ok = false;
+        const int number = name.mid(1).toInt(&ok);
+        if (ok && number >= 1 && number <= 24)
+            return KEY_F1 + number - 1;
+    }
+
+    return namedLinuxKeyCodes().value(name, 0);
+}
+
+QList<int> Hotkey::linuxKeyCodes() {
+    QList<int> codes;
+    for (int code : letterLinuxKeyCodes)
+        codes.append(code);
+    for (int i = 0; i < 10; ++i)
+        codes.append(KEY_1 + i);
+    codes.append(KEY_0);
+    for (int i = 1; i <= 24; ++i)
+        codes.append(KEY_F1 + i - 1);
+    for (int code : namedLinuxKeyCodes())
+        codes.append(code);
+    return codes;
 }
 
 QString Hotkey::luaString(const QString &value) {

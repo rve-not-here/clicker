@@ -4,10 +4,15 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "autokeyloop.h"
 #include "backend.h"
 #include "clickloop.h"
 #include "hotkey.h"
 #include "settings.h"
+
+#include <atomic>
+
+#include <linux/input-event-codes.h>
 
 class FakeSink : public ClickSink {
 public:
@@ -28,6 +33,29 @@ public:
 
     int clicks = 0;
     MouseButton last = MouseButton::Left;
+    bool working = true;
+
+private:
+    bool m_open = true;
+};
+
+class FakeKeySink : public KeySink {
+public:
+    bool open(QString *) override
+    {
+        m_open = true;
+        return true;
+    }
+    bool isOpen() const override { return m_open; }
+    bool press(int keyCode) override
+    {
+        ++presses;
+        last = keyCode;
+        return working;
+    }
+
+    int presses = 0;
+    int last = 0;
     bool working = true;
 
 private:
@@ -72,6 +100,16 @@ private slots:
         QVERIFY(key.single());
         QCOMPARE(key.mods, 0u);
         QCOMPARE(key.key, QStringLiteral("X"));
+    }
+
+    void linuxKeyCodesMapTheSupportedKeys()
+    {
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("Z")), int(KEY_Z));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("X")), int(KEY_X));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F6")), int(KEY_F6));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("space")), int(KEY_SPACE));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("Escape")), int(KEY_ESC));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("not-a-key")), 0);
     }
 
     void bindCodeIsLua()
@@ -363,6 +401,105 @@ private slots:
         QCOMPARE(backend.addBinding(), -1);
         QCOMPARE(backend.bindings().size(), 3);
         QVERIFY(!backend.error().isEmpty());
+    }
+
+    void settingsAutoKeysRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+
+        Settings settings;
+        settings.autoKeys = {{0u, QStringLiteral("Z")},
+                             {0u, QStringLiteral("F6")}};
+        settings.keyInterval = 42;
+        QString error;
+        QVERIFY2(settings.save(path, &error), qPrintable(error));
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.keyInterval, 42);
+        QCOMPARE(loaded.autoKeys.size(), 2);
+        QCOMPARE(loaded.autoKeys[0].key, QStringLiteral("Z"));
+        QCOMPARE(loaded.autoKeys[1].key, QStringLiteral("F6"));
+    }
+
+    void autoKeyLoopOnlyPressesWhileFocused()
+    {
+        FakeKeySink sink;
+        std::atomic<bool> focused{true};
+        AutoKeyLoop loop(&sink, &focused);
+
+        loop.begin({Hotkey::linuxKeyCode(QStringLiteral("Z")),
+                    Hotkey::linuxKeyCode(QStringLiteral("X"))}, 10);
+        const bool started = loop.keying();
+        const bool gotPresses = QTest::qWaitFor([&] { return sink.presses >= 4; }, 1500);
+        const int lastAfterRun = sink.last;
+
+        focused = false;
+        QTest::qWait(40);
+        const int paused = sink.presses;
+        QTest::qWait(80);
+        const int afterPause = sink.presses;
+
+        focused = true;
+        const bool resumed = QTest::qWaitFor([&] { return sink.presses > afterPause; }, 1500);
+
+        loop.end();
+        QVERIFY(!loop.keying());
+        QVERIFY(started);
+        QVERIFY(gotPresses);
+        QVERIFY(lastAfterRun == KEY_Z || lastAfterRun == KEY_X);
+        QCOMPARE(afterPause, paused);
+        QVERIFY(resumed);
+    }
+
+    void switchingModesStopsTheOtherAutomation()
+    {
+        QTemporaryDir dir;
+        FakeSink clickSink;
+        FakeKeySink keySink;
+        std::atomic<bool> focused{true};
+
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &clickSink;
+        options.keySink = &keySink;
+        options.soberFocus = &focused;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        QCOMPARE(backend.mode(), QStringLiteral("clicker"));
+        backend.setInterval(10);
+        backend.start();
+        QVERIFY(backend.clicking());
+        QTRY_VERIFY_WITH_TIMEOUT(clickSink.clicks > 0, 1500);
+
+        backend.setMode(QStringLiteral("key"));
+        QCOMPARE(backend.mode(), QStringLiteral("key"));
+        QVERIFY(!backend.clicking());
+        const int clicksWhenStopped = clickSink.clicks;
+        QTest::qWait(60);
+        QCOMPARE(clickSink.clicks, clicksWhenStopped);
+
+        QCOMPARE(backend.addAutoKey(), 0);
+        QVERIFY(backend.setAutoKey(0, Qt::Key_Z));
+        QCOMPARE(backend.addAutoKey(), 1);
+        QVERIFY(backend.setAutoKey(1, Qt::Key_X));
+        backend.setKeyInterval(10);
+        backend.start();
+        QVERIFY(backend.keying());
+        QVERIFY(!backend.clicking());
+        QTRY_VERIFY_WITH_TIMEOUT(keySink.presses > 0, 1500);
+
+        backend.setMode(QStringLiteral("clicker"));
+        QVERIFY(!backend.keying());
+        const int keysWhenStopped = keySink.presses;
+        QTest::qWait(60);
+        QCOMPARE(keySink.presses, keysWhenStopped);
+
+        backend.start();
+        QVERIFY(backend.clicking());
+        QVERIFY(!backend.keying());
+        backend.stop();
     }
 
     void startDelayCanBeCancelled()

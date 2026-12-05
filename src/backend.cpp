@@ -33,10 +33,55 @@ Backend::Backend(const Options &options, QObject *parent)
         if (m_clicking) {
             m_clicking = false;
             emit clickingChanged();
+            emit runningChanged();
         }
     });
     connect(m_loop.get(), &ClickLoop::failed, this, [this] {
         setError(tr("Clicking stopped: the virtual mouse is no longer writable."));
+    });
+
+    if (options.keySink) {
+        m_keySink = options.keySink;
+    } else {
+        m_ownedKeySink = std::make_unique<UinputKeyboardSink>();
+        m_keySink = m_ownedKeySink.get();
+    }
+
+    if (options.soberFocus) {
+        m_focusFlag = options.soberFocus;
+        m_autoKeyAvailable = true;
+        m_autoKeyOverride = true;
+    } else {
+        m_focusMonitor = std::make_unique<SoberFocusMonitor>(this);
+        m_focusFlag = &m_soberFocused;
+        m_autoKeyAvailable = m_focusMonitor->available();
+        m_soberFocused.store(m_focusMonitor->focused());
+        connect(m_focusMonitor.get(), &SoberFocusMonitor::focusedChanged, this, [this] {
+            const bool focused = m_focusMonitor->focused();
+            m_soberFocused.store(focused);
+            emit soberFocusedChanged();
+
+            if (m_mode == Mode::AutoKey && m_keying) {
+                if (focused)
+                    beginAutoKeyLoop();
+                else if (m_keyLoop->isRunning())
+                    m_keyLoop->end();
+            }
+        });
+    }
+
+    m_keyLoop = std::make_unique<AutoKeyLoop>(m_keySink, m_focusFlag, this);
+    connect(m_keyLoop.get(), &AutoKeyLoop::progressed, this, [this](qint64 presses) {
+        m_keyPresses = presses;
+        emit keyPressesChanged();
+    });
+    connect(m_keyLoop.get(), &AutoKeyLoop::failed, this, [this] {
+        setError(tr("Auto Key stopped: the virtual keyboard is no longer writable."));
+        if (m_keying) {
+            m_keying = false;
+            emit keyingChanged();
+            emit runningChanged();
+        }
     });
 
     m_hyprAvailable = m_globalHotkeysEnabled &&
@@ -69,7 +114,9 @@ Backend::Backend(const Options &options, QObject *parent)
         m_countdown = 0;
         emit startingChanged();
         emit countdownChanged();
-        beginRunFromSettings();
+        emit runningChanged();
+        if (m_mode == Mode::Clicker)
+            beginRunFromSettings();
     });
 
     m_positionWatch.setInterval(750);
@@ -87,8 +134,9 @@ Backend::~Backend() {
     m_startTimer.stop();
     m_feedbackTimer.stop();
     m_positionWatch.stop();
-    if (m_loop)
-        m_loop->end();
+    stopAll();
+    if (m_keyLoop)
+        m_keyLoop->end();
     m_hotkeyService.reset();
 
     if (m_windowRuleAdded && m_hyprAvailable) {
@@ -194,6 +242,19 @@ bool Backend::applyHotkeys(const QList<Hotkey::Key> &keys, QString *error) {
     return m_hotkeyService->apply(usable, error);
 }
 
+void Backend::syncGlobalHotkeys() {
+    if (!m_hotkeyService)
+        return;
+
+    QString error;
+    if (m_mode == Mode::Clicker && !m_captureActive)
+        applyHotkeys(m_settings.hotkeys, &error);
+    else
+        applyHotkeys({}, &error);
+    if (!error.isEmpty())
+        setError(error);
+}
+
 void Backend::beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit) {
     if (!m_sink->isOpen()) {
         QString openError;
@@ -207,6 +268,7 @@ void Backend::beginRun(int interval, int jitter, MouseButton button, bool double
     emit clicksChanged();
     m_clicking = true;
     emit clickingChanged();
+    emit runningChanged();
 
     if (m_settings.fixedPosition) {
         moveCursorToPosition();
@@ -227,8 +289,56 @@ void Backend::beginRunFromSettings() {
              m_settings.doubleClick, m_settings.limit);
 }
 
+QString Backend::mode() const {
+    return m_mode == Mode::Clicker ? QStringLiteral("clicker") : QStringLiteral("key");
+}
+
+bool Backend::soberFocused() const {
+    return m_focusFlag && m_focusFlag->load(std::memory_order_relaxed);
+}
+
+void Backend::setMode(const QString &mode) {
+    const Mode next = mode == QStringLiteral("key") ? Mode::AutoKey : Mode::Clicker;
+    if (next == m_mode)
+        return;
+
+    stopAll();
+    m_mode = next;
+    syncGlobalHotkeys();
+    emit modeChanged();
+}
+
 void Backend::start() {
-    if (m_clicking || m_starting)
+    if (m_mode == Mode::Clicker) {
+        stopAutoKey();
+        startClicker();
+    } else {
+        stopClicker();
+        startAutoKey();
+    }
+}
+
+void Backend::stop() {
+    if (m_mode == Mode::Clicker)
+        stopClicker();
+    else
+        stopAutoKey();
+}
+
+void Backend::toggle() {
+    if (isRunning())
+        stop();
+    else
+        start();
+}
+
+void Backend::quit() {
+    stopAll();
+    QCoreApplication::quit();
+}
+
+void Backend::startClicker() {
+    if (m_mode != Mode::Clicker || m_clicking || m_starting || m_keying)
         return;
 
     // Give the user time to move to the target window or position. The
@@ -239,6 +349,7 @@ void Backend::start() {
         m_countdown = m_settings.delay;
         emit startingChanged();
         emit countdownChanged();
+        emit runningChanged();
         m_startTimer.start();
         return;
     }
@@ -246,13 +357,14 @@ void Backend::start() {
     beginRunFromSettings();
 }
 
-void Backend::stop() {
+void Backend::stopClicker() {
     if (m_starting) {
         m_startTimer.stop();
         m_starting = false;
         m_countdown = 0;
         emit startingChanged();
         emit countdownChanged();
+        emit runningChanged();
         return;
     }
 
@@ -262,18 +374,86 @@ void Backend::stop() {
     m_loop->end();
     m_clicking = false;
     emit clickingChanged();
+    emit runningChanged();
 }
 
-void Backend::toggle() {
-    if (m_clicking || m_starting)
-        stop();
-    else
-        start();
+void Backend::startAutoKey() {
+    if (m_mode != Mode::AutoKey || m_keying || m_clicking || m_starting)
+        return;
+
+    if (!m_autoKeyAvailable) {
+        setError(tr("Auto Key needs Hyprland or X11 focus detection."));
+        return;
+    }
+
+    QList<int> codes;
+    for (const Hotkey::Key &key : m_settings.autoKeys) {
+        if (!key.valid())
+            continue;
+        const int code = Hotkey::linuxKeyCode(key.key);
+        if (code == 0) {
+            setError(tr("%1 cannot be pressed by Auto Key.").arg(Hotkey::label(key)));
+            return;
+        }
+        codes.append(code);
+    }
+    if (codes.isEmpty()) {
+        setError(tr("Add at least one Auto Key."));
+        return;
+    }
+
+    if (!m_keySink->isOpen()) {
+        QString openError;
+        if (!m_keySink->open(&openError)) {
+            setError(tr("Cannot open /dev/uinput: %1").arg(openError));
+            return;
+        }
+    }
+
+    clearError();
+    m_keyPresses = 0;
+    emit keyPressesChanged();
+    m_keying = true;
+    emit keyingChanged();
+    emit runningChanged();
+
+    // Start pressing only when a real focus event confirms Sober, or when a
+    // test provides its own focus flag. This avoids a stale focus state
+    // sending a key to the wrong window at startup.
+    if (m_autoKeyOverride && soberFocused())
+        beginAutoKeyLoop();
 }
 
-void Backend::quit() {
-    stop();
-    QCoreApplication::quit();
+void Backend::beginAutoKeyLoop() {
+    if (m_mode != Mode::AutoKey || !m_keying || m_keyLoop->isRunning())
+        return;
+
+    QList<int> codes;
+    for (const Hotkey::Key &key : m_settings.autoKeys) {
+        if (!key.valid())
+            continue;
+        const int code = Hotkey::linuxKeyCode(key.key);
+        if (code != 0)
+            codes.append(code);
+    }
+    if (codes.isEmpty())
+        return;
+
+    m_keyLoop->begin(codes, m_settings.keyInterval, m_keyPresses);
+}
+
+void Backend::stopAutoKey() {
+    if (!m_keying)
+        return;
+    m_keyLoop->end();
+    m_keying = false;
+    emit keyingChanged();
+    emit runningChanged();
+}
+
+void Backend::stopAll() {
+    stopClicker();
+    stopAutoKey();
 }
 
 void Backend::setInterval(int value) {
@@ -452,7 +632,7 @@ void Backend::removeBinding(int index) {
     QList<Hotkey::Key> next = m_settings.hotkeys;
     next.removeAt(index);
     QString error;
-    if (!applyHotkeys(next, &error)) {
+    if (m_mode == Mode::Clicker && !applyHotkeys(next, &error)) {
         setError(error);
         return;
     }
@@ -487,7 +667,7 @@ bool Backend::setBindingKey(int index, int key) {
     QList<Hotkey::Key> next = m_settings.hotkeys;
     next[index] = candidate;
     QString error;
-    if (!applyHotkeys(next, &error)) {
+    if (m_mode == Mode::Clicker && !applyHotkeys(next, &error)) {
         setError(error);
         return false;
     }
@@ -498,6 +678,86 @@ bool Backend::setBindingKey(int index, int key) {
         setFeedback(tr("Shortcut saved."));
     }
     emit bindingsChanged();
+    return true;
+}
+
+QVariantList Backend::autoKeys() const {
+    QVariantList list;
+    for (const Hotkey::Key &key : m_settings.autoKeys) {
+        QVariantMap item;
+        item.insert(QStringLiteral("label"), key.valid() ? Hotkey::label(key) : QString());
+        item.insert(QStringLiteral("set"), key.valid());
+        list.append(item);
+    }
+    return list;
+}
+
+void Backend::setKeyInterval(int value) {
+    value = qBound(1, value, 60000);
+    if (value == m_settings.keyInterval)
+        return;
+    m_settings.keyInterval = value;
+    if (m_keying && m_keyLoop)
+        m_keyLoop->setInterval(value);
+    save();
+    emit keyIntervalChanged();
+}
+
+int Backend::addAutoKey() {
+    if (m_settings.autoKeys.size() >= 3) {
+        setError(tr("You can add up to 3 Auto Keys."));
+        return -1;
+    }
+    m_settings.autoKeys.append(Hotkey::Key{});
+    if (save())
+        clearError();
+    emit autoKeysChanged();
+    return m_settings.autoKeys.size() - 1;
+}
+
+void Backend::removeAutoKey(int index) {
+    if (index < 0 || index >= m_settings.autoKeys.size())
+        return;
+
+    if (m_keying)
+        stopAutoKey();
+    m_settings.autoKeys.removeAt(index);
+    if (save())
+        setFeedback(tr("Auto Key removed."));
+    emit autoKeysChanged();
+}
+
+bool Backend::setAutoKey(int index, int key) {
+    if (index < 0 || index >= m_settings.autoKeys.size())
+        return false;
+
+    const Hotkey::Key candidate = Hotkey::fromQt(key);
+    if (!candidate.valid()) {
+        setError(tr("That key cannot be used by Auto Key."));
+        return false;
+    }
+    if (Hotkey::linuxKeyCode(candidate.key) == 0) {
+        setError(tr("%1 cannot be pressed by Auto Key.").arg(Hotkey::label(candidate)));
+        return false;
+    }
+    for (int i = 0; i < m_settings.autoKeys.size(); ++i) {
+        if (i == index)
+            continue;
+        const Hotkey::Key &other = m_settings.autoKeys[i];
+        if (other.valid() && other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+            setError(tr("%1 is already used by another Auto Key.").arg(Hotkey::label(candidate)));
+            return false;
+        }
+    }
+
+    if (m_keying)
+        stopAutoKey();
+    m_settings.autoKeys[index] = candidate;
+    if (save()) {
+        clearError();
+        setFeedback(tr("Auto Key saved."));
+    }
+    emit autoKeysChanged();
     return true;
 }
 
@@ -517,16 +777,13 @@ void Backend::endKeyCapture() {
     if (!m_captureActive)
         return;
     m_captureActive = false;
-
-    QString error;
-    if (!applyHotkeys(m_settings.hotkeys, &error))
-        setError(error);
+    syncGlobalHotkeys();
 }
 
 void Backend::resetBindings() {
     const QList<Hotkey::Key> defaults = Settings().hotkeys;
     QString error;
-    if (!applyHotkeys(defaults, &error)) {
+    if (m_mode == Mode::Clicker && !applyHotkeys(defaults, &error)) {
         setError(error);
         return;
     }

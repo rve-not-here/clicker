@@ -5,15 +5,19 @@
 #include <QTimer>
 #include <QVariantList>
 
+#include <atomic>
 #include <memory>
 
+#include "autokeyloop.h"
 #include "clickloop.h"
 #include "globalhotkeys.h"
 #include "hotkey.h"
 #include "settings.h"
+#include "soberfocus.h"
 
-// The app's state and work: settings, the click loop, the virtual mouse, and
-// the global shortcuts registered through the current display server.
+// The app's state and work: settings, the click and Auto Key loops, the
+// virtual input devices, and the global shortcuts registered through the
+// current display server.
 class Backend : public QObject {
     Q_OBJECT
 
@@ -27,6 +31,8 @@ class Backend : public QObject {
     Q_PROPERTY(int positionX READ positionX NOTIFY positionChanged)
     Q_PROPERTY(int positionY READ positionY NOTIFY positionChanged)
 
+    Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
+    Q_PROPERTY(bool running READ running NOTIFY runningChanged)
     Q_PROPERTY(bool clicking READ clicking NOTIFY clickingChanged)
     Q_PROPERTY(bool starting READ starting NOTIFY startingChanged)
     Q_PROPERTY(int countdown READ countdown NOTIFY countdownChanged)
@@ -38,6 +44,14 @@ class Backend : public QObject {
     Q_PROPERTY(bool quitKeyBound READ quitKeyBound NOTIFY bindingsChanged)
     Q_PROPERTY(bool hotkeysSupported READ hotkeysSupported CONSTANT)
     Q_PROPERTY(QString hotkeyBackend READ hotkeyBackend CONSTANT)
+
+    Q_PROPERTY(QVariantList autoKeys READ autoKeys NOTIFY autoKeysChanged)
+    Q_PROPERTY(int keyInterval READ keyInterval NOTIFY keyIntervalChanged)
+    Q_PROPERTY(bool keying READ keying NOTIFY keyingChanged)
+    Q_PROPERTY(qint64 keyPresses READ keyPresses NOTIFY keyPressesChanged)
+    Q_PROPERTY(bool soberFocused READ soberFocused NOTIFY soberFocusedChanged)
+    Q_PROPERTY(bool autoKeyAvailable READ autoKeyAvailable CONSTANT)
+
     Q_PROPERTY(QString feedback READ feedback NOTIFY feedbackChanged)
     Q_PROPERTY(bool hyprAvailable READ hyprAvailable CONSTANT)
 
@@ -47,6 +61,8 @@ public:
     struct Options {
         QString configPath;
         ClickSink *sink = nullptr; // for tests; not owned
+        KeySink *keySink = nullptr; // for tests; not owned
+        std::atomic<bool> *soberFocus = nullptr; // for tests; replaces the monitor
         bool globalHotkeys = true;
     };
 
@@ -64,6 +80,8 @@ public:
     int positionX() const { return m_settings.x; }
     int positionY() const { return m_settings.y; }
 
+    QString mode() const;
+    bool running() const { return m_clicking || m_starting || m_keying; }
     bool clicking() const { return m_clicking; }
     bool starting() const { return m_starting; }
     int countdown() const { return m_countdown; }
@@ -75,6 +93,14 @@ public:
     bool quitKeyBound() const;
     bool hotkeysSupported() const;
     QString hotkeyBackend() const;
+
+    QVariantList autoKeys() const;
+    int keyInterval() const { return m_settings.keyInterval; }
+    bool keying() const { return m_keying; }
+    qint64 keyPresses() const { return m_keyPresses; }
+    bool soberFocused() const;
+    bool autoKeyAvailable() const { return m_autoKeyAvailable; }
+
     QString feedback() const { return m_feedback; }
     bool hyprAvailable() const { return m_hyprAvailable; }
 
@@ -84,6 +110,7 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void quit();
+    Q_INVOKABLE void setMode(const QString &mode);
 
     Q_INVOKABLE void setInterval(int value);
     Q_INVOKABLE void setJitter(int value);
@@ -95,6 +122,11 @@ public:
     Q_INVOKABLE void setPosition(int x, int y);
     Q_INVOKABLE void captureCursor();
     Q_INVOKABLE void prepareFloatingWindow();
+
+    Q_INVOKABLE void setKeyInterval(int value);
+    Q_INVOKABLE int addAutoKey();
+    Q_INVOKABLE void removeAutoKey(int index);
+    Q_INVOKABLE bool setAutoKey(int index, int key);
 
     Q_INVOKABLE int addBinding();
     Q_INVOKABLE void removeBinding(int index);
@@ -112,21 +144,42 @@ signals:
     void limitChanged();
     void delayChanged();
     void positionChanged();
+    void modeChanged();
+    void runningChanged();
     void clickingChanged();
     void startingChanged();
     void countdownChanged();
     void clicksChanged();
     void bindingsChanged();
+    void autoKeysChanged();
+    void keyIntervalChanged();
+    void keyingChanged();
+    void keyPressesChanged();
+    void soberFocusedChanged();
     void feedbackChanged();
     void errorChanged();
 
 private:
+    enum class Mode {
+        Clicker,
+        AutoKey
+    };
+
+    void startClicker();
+    void stopClicker();
+    void startAutoKey();
+    void stopAutoKey();
+    void beginAutoKeyLoop();
+    void stopAll();
+    bool isRunning() const { return m_clicking || m_starting || m_keying; }
+
     void beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit);
     void beginRunFromSettings();
     void updateLive();
     bool save();
 
     bool applyHotkeys(const QList<Hotkey::Key> &keys, QString *error);
+    void syncGlobalHotkeys();
     bool hasKey(const QString &name) const;
     void setError(const QString &text);
     void setFeedback(const QString &text);
@@ -139,13 +192,28 @@ private:
     std::unique_ptr<ClickSink> m_ownedSink;
     ClickSink *m_sink = nullptr;
     std::unique_ptr<ClickLoop> m_loop;
+
+    std::unique_ptr<KeySink> m_ownedKeySink;
+    KeySink *m_keySink = nullptr;
+    std::unique_ptr<AutoKeyLoop> m_keyLoop;
+    std::unique_ptr<SoberFocusMonitor> m_focusMonitor;
+    std::atomic<bool> m_soberFocused{false};
+    std::atomic<bool> *m_focusFlag = nullptr;
+
     std::unique_ptr<GlobalHotkeys> m_hotkeyService;
     bool m_globalHotkeysEnabled = true;
 
+    Mode m_mode = Mode::Clicker;
     bool m_clicking = false;
     bool m_starting = false;
     int m_countdown = 0;
     qint64 m_clicks = 0;
+
+    bool m_keying = false;
+    qint64 m_keyPresses = 0;
+    bool m_autoKeyAvailable = false;
+    bool m_autoKeyOverride = false;
+
     QString m_error;
     QString m_feedback;
 
