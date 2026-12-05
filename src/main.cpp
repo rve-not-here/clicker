@@ -1,0 +1,176 @@
+
+// clicker — click the mouse for you, with a Hyprland hotkey and a small window.
+
+#include <QCoreApplication>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QTextStream>
+#include <QUrl>
+
+#include <unistd.h>
+
+#include "backend.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+QString serverName() {
+    return QStringLiteral("clicker-%1").arg(getuid());
+}
+
+// Hands one command to the running instance. Returns false when none is up.
+// A reply is only expected from --status.
+bool sendCommand(const QString &command, QByteArray *reply = nullptr) {
+    QLocalSocket socket;
+    socket.connectToServer(serverName());
+    if (!socket.waitForConnected(400))
+        return false;
+    socket.write(command.toUtf8());
+    socket.write("\n");
+    socket.flush();
+    if (reply) {
+        if (socket.waitForReadyRead(800))
+            *reply = socket.readAll();
+    } else {
+        socket.waitForBytesWritten(400);
+    }
+    socket.disconnectFromServer();
+    if (socket.state() != QLocalSocket::UnconnectedState)
+        socket.waitForDisconnected(200);
+    return true;
+}
+
+void printUsage() {
+    QTextStream out(stdout);
+    out << "clicker — automate mouse clicks\n\n"
+        << "Usage: clicker [command]\n\n"
+        << "With no command, opens the window.\n\n"
+        << "Commands:\n"
+        << "  --toggle   start clicking, or stop if already clicking\n"
+        << "  --start    start clicking\n"
+        << "  --stop     stop clicking\n"
+        << "  --show     open the window of a running instance\n"
+        << "  --status   print the running instance's state as JSON\n"
+        << "  --help     show this help\n"
+        << "  --version  show the version\n";
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+    QStringList arguments;
+    for (int i = 1; i < argc; ++i)
+        arguments << QString::fromLocal8Bit(argv[i]);
+
+    if (arguments.contains("-h") || arguments.contains("--help")) {
+        printUsage();
+        return 0;
+    }
+    if (arguments.contains("--version")) {
+        QTextStream out(stdout);
+        out << "clicker 1.0.0\n";
+        return 0;
+    }
+
+    if (arguments.contains("--status")) {
+        QCoreApplication app(argc, argv);
+        app.setApplicationName(QStringLiteral("clicker"));
+        QByteArray reply;
+        QTextStream out(stdout);
+        if (!sendCommand(QStringLiteral("status"), &reply)) {
+            out << "{\"running\":false}\n";
+            return 1;
+        }
+        out << QString::fromUtf8(reply).trimmed() << "\n";
+        return 0;
+    }
+
+    // Control commands must work without a display, so they get a plain
+    // QCoreApplication and never load QML.
+    for (const char *name : {"--toggle", "--start", "--stop", "--show"}) {
+        const QString command = QString::fromLatin1(name);
+        if (!arguments.contains(command))
+            continue;
+        QCoreApplication app(argc, argv);
+        app.setApplicationName(QStringLiteral("clicker"));
+        sendCommand(command.mid(2));
+        return 0;
+    }
+
+    QGuiApplication app(argc, argv);
+    app.setApplicationName(QStringLiteral("clicker"));
+    app.setApplicationVersion(QStringLiteral("1.0.0"));
+    app.setDesktopFileName(QStringLiteral("clicker"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("clicker")));
+
+    QQuickStyle::setStyle(QStringLiteral("Material"));
+
+    // A second launch just brings the window back.
+    if (sendCommand(QStringLiteral("show")))
+        return 0;
+
+    Translator translator;
+    app.installTranslator(&translator);
+
+    Theme theme;
+    Backend backend;
+
+    QQmlApplicationEngine engine;
+    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+    engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+    engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+    engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+    if (engine.rootObjects().isEmpty())
+        return 1;
+
+    QLocalServer server;
+    QLocalServer::removeServer(serverName());
+    server.listen(serverName());
+    QObject::connect(&server, &QLocalServer::newConnection, &app, [&] {
+        while (QLocalSocket *socket = server.nextPendingConnection()) {
+            QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&, socket] {
+                const QString command = QString::fromUtf8(socket->readAll()).trimmed();
+                if (command == QStringLiteral("toggle")) {
+                    backend.toggle();
+                } else if (command == QStringLiteral("start")) {
+                    backend.start();
+                } else if (command == QStringLiteral("stop")) {
+                    backend.stop();
+                } else if (command == QStringLiteral("show")) {
+                    if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
+                        window->show();
+                        window->raise();
+                        window->requestActivate();
+                    }
+                } else if (command == QStringLiteral("status")) {
+                    QJsonObject status;
+                    status.insert(QStringLiteral("running"), true);
+                    status.insert(QStringLiteral("clicking"), backend.clicking());
+                    status.insert(QStringLiteral("clicks"), backend.clicks());
+                    status.insert(QStringLiteral("hotkey"), backend.hotkeyText());
+                    status.insert(QStringLiteral("hyprland"), backend.hyprAvailable());
+                    status.insert(QStringLiteral("error"), backend.error());
+                    socket->write(QJsonDocument(status).toJson(QJsonDocument::Compact));
+                    socket->write("\n");
+                    socket->flush();
+                }
+                socket->disconnectFromServer();
+            });
+        }
+    });
+
+    return app.exec();
+}
+
+#include <QGuiApplication>

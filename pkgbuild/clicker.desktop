@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Clicker
+GenericName=Autoclicker
+Comment=Click the mouse for you, with a global shortcut
+Exec=clicker
+Icon=clicker
+Terminal=false
+Categories=Utility;
+Keywords=autoclicker;clicker;mouse;click;
+StartupNotify=false

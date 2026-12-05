@@ -1,0 +1,3 @@
+# Give the active desktop user read/write access to /dev/uinput, which Clicker
+# needs in order to create its virtual mouse.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
