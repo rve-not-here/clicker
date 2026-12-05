@@ -90,6 +90,25 @@ Backend::~Backend() {
     if (m_loop)
         m_loop->end();
     m_hotkeyService.reset();
+
+    if (m_windowRuleAdded && m_hyprAvailable) {
+        const QString disable = QStringLiteral(
+            "hl.window_rule({ name = \"clicker-window\", enabled = false })");
+        runHypr({"eval", disable});
+    }
+}
+
+void Backend::prepareFloatingWindow() {
+    if (!m_hyprAvailable)
+        return;
+
+    // Small floating utility windows are not a Wayland toplevel feature, so
+    // ask Hyprland for a named runtime rule before the window is created.
+    // The window keeps the size requested by QML and is centered on screen.
+    const QString code = QStringLiteral(
+        "hl.window_rule({ name = \"clicker-window\", enabled = true, "
+        "match = { class = \"^clicker$\" }, float = true, center = true })");
+    m_windowRuleAdded = runHypr({"eval", code});
 }
 
 bool Backend::save() {

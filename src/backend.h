@@ -88,6 +88,7 @@ public:
     Q_INVOKABLE void setFixedPosition(bool value);
     Q_INVOKABLE void setPosition(int x, int y);
     Q_INVOKABLE void captureCursor();
+    Q_INVOKABLE void prepareFloatingWindow();
 
     Q_INVOKABLE int addBinding();
     Q_INVOKABLE void removeBinding(int index);
@@ -140,6 +141,7 @@ private:
     QString m_feedback;
 
     bool m_hyprAvailable = false;
+    bool m_windowRuleAdded = false;
     QTimer m_startTimer;
     QTimer m_feedbackTimer;
     QTimer m_positionWatch;

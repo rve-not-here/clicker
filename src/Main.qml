@@ -5,11 +5,12 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 460
-    height: 730
-    minimumWidth: 420
-    minimumHeight: 605
+    width: 410
+    height: 620
+    minimumWidth: 390
+    minimumHeight: 500
     visible: true
+    flags: Qt.Tool
     title: qsTr("Clicker")
     color: "#0e0e10"
 
@@ -74,14 +75,14 @@ ApplicationWindow {
         property int from: 0
         property int to: 60000
 
-        implicitWidth: 62
-        implicitHeight: 36
-        leftPadding: 8
-        rightPadding: 8
+        implicitWidth: 56
+        implicitHeight: 30
+        leftPadding: 6
+        rightPadding: 6
         horizontalAlignment: TextInput.AlignRight
         selectByMouse: true
         color: win.fg
-        font.pixelSize: 13
+        font.pixelSize: 12
         text: value
         validator: IntValidator { bottom: field.from; top: field.to }
 
@@ -107,8 +108,8 @@ ApplicationWindow {
         id: control
         checkable: true
         focusPolicy: Qt.NoFocus
-        implicitHeight: 34
-        padding: 6
+        implicitHeight: 30
+        padding: 5
         background: Rectangle {
             radius: Math.min(4, theme.radius)
             color: control.checked ? theme.accent : "transparent"
@@ -118,7 +119,7 @@ ApplicationWindow {
         contentItem: Text {
             text: control.text
             color: control.checked ? theme.accentForeground : "#c9c9d1"
-            font.pixelSize: 12
+            font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -128,12 +129,13 @@ ApplicationWindow {
         id: control
         flat: true
         focusPolicy: Qt.NoFocus
-        implicitHeight: 30
-        padding: 6
+        implicitHeight: 26
+        padding: 5
+        property int fontSize: 11
         contentItem: Text {
             text: control.text
             color: control.enabled ? win.muted : "#55555c"
-            font.pixelSize: 12
+            font.pixelSize: control.fontSize
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -179,7 +181,7 @@ ApplicationWindow {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        anchors.margins: 20
+        anchors.margins: 10
         contentWidth: width
         contentHeight: Math.max(height, pageContent.implicitHeight)
         clip: true
@@ -191,8 +193,8 @@ ApplicationWindow {
             id: pageContent
             x: (page.width - width) / 2
             y: Math.max(0, (page.height - implicitHeight) / 2)
-            width: Math.min(page.width - 48, 600)
-            spacing: 12
+            width: Math.min(page.width - 20, 600)
+            spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
@@ -200,14 +202,14 @@ ApplicationWindow {
                 Label {
                     text: qsTr("Clicker")
                     color: win.fg
-                    font.pixelSize: 22
+                    font.pixelSize: 18
                     font.weight: Font.DemiBold
                 }
                 Item { Layout.fillWidth: true }
 
                 Rectangle {
-                    implicitWidth: statusRow.implicitWidth + 22
-                    implicitHeight: 26
+                    implicitWidth: statusRow.implicitWidth + 18
+                    implicitHeight: 22
                     radius: Math.min(4, theme.radius)
                     color: backend.clicking ? "#17251a" : backend.starting ? "#2a2412" : win.surface
                     border.width: 1
@@ -216,12 +218,12 @@ ApplicationWindow {
                     RowLayout {
                         id: statusRow
                         anchors.centerIn: parent
-                        spacing: 7
+                        spacing: 6
 
                         Rectangle {
-                            width: 7
-                            height: 7
-                            radius: 3.5
+                            width: 6
+                            height: 6
+                            radius: 3
                             color: backend.clicking ? "#5bd66f" : backend.starting ? theme.accent : win.muted
                         }
                         Label {
@@ -229,7 +231,7 @@ ApplicationWindow {
                                   : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
                                                      : qsTr("Idle")
                             color: backend.clicking ? "#8fe39a" : backend.starting ? theme.accent : win.muted
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                         }
                     }
                 }
@@ -238,7 +240,7 @@ ApplicationWindow {
             Rectangle {
                 Layout.fillWidth: true
                 visible: backend.error.length > 0
-                implicitHeight: errorLabel.implicitHeight + 22
+                implicitHeight: errorLabel.implicitHeight + 18
                 color: "#291416"
                 radius: Math.min(4, theme.radius)
                 border.width: 1
@@ -246,14 +248,14 @@ ApplicationWindow {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 11
-                    spacing: 8
+                    anchors.margins: 8
+                    spacing: 6
 
                     Label {
                         id: errorLabel
                         text: backend.error
                         color: "#ffb4b4"
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -270,7 +272,7 @@ ApplicationWindow {
             Button {
                 id: startButton
                 Layout.fillWidth: true
-                Layout.preferredHeight: 72
+                Layout.preferredHeight: 56
                 focusPolicy: Qt.NoFocus
                 onClicked: backend.toggle()
 
@@ -298,7 +300,7 @@ ApplicationWindow {
                                   : backend.starting ? qsTr("Cancel")
                                                      : qsTr("Start")
                             color: win.busy ? theme.accent : theme.accentForeground
-                            font.pixelSize: 20
+                            font.pixelSize: 17
                             font.weight: Font.DemiBold
                         }
                     }
@@ -309,13 +311,13 @@ ApplicationWindow {
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("%n clicks", "", backend.clicks)
                 color: backend.clicks > 0 ? win.fg : win.muted
-                font.pixelSize: 13
+                font.pixelSize: 12
             }
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.topMargin: 2
-                implicitHeight: settingsColumn.implicitHeight + 32
+                implicitHeight: settingsColumn.implicitHeight + 24
                 color: win.surface
                 radius: Math.min(6, theme.radius)
                 border.width: 1
@@ -324,16 +326,16 @@ ApplicationWindow {
                 GridLayout {
                     id: settingsColumn
                     anchors.fill: parent
-                    anchors.margins: 16
+                    anchors.margins: 12
                     columns: 2
-                    rowSpacing: 11
-                    columnSpacing: 12
+                    rowSpacing: 8
+                    columnSpacing: 8
 
                     Label {
                         text: qsTr("Interval")
                         color: win.muted
-                        font.pixelSize: 13
-                        Layout.preferredWidth: 76
+                        font.pixelSize: 12
+                        Layout.preferredWidth: 68
                     }
                     RowLayout {
                         spacing: 6
@@ -346,12 +348,12 @@ ApplicationWindow {
                             to: 60000
                             onCommitted: backend.setInterval(amount)
                         }
-                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
                         Item { Layout.fillWidth: true }
                         Label {
                             text: "±"
                             color: win.muted
-                            font.pixelSize: 13
+                            font.pixelSize: 12
                             ToolTip.visible: jitterHover.hovered
                             ToolTip.text: qsTr("Random extra delay")
                             HoverHandler { id: jitterHover }
@@ -363,13 +365,13 @@ ApplicationWindow {
                             to: 60000
                             onCommitted: backend.setJitter(amount)
                         }
-                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 12 }
+                        Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 11 }
                     }
 
                     Label {
                         text: qsTr("Button")
                         color: win.muted
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                     }
                     RowLayout {
                         spacing: 6
@@ -401,7 +403,7 @@ ApplicationWindow {
                     Label {
                         text: qsTr("Limit")
                         color: win.muted
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                     }
                     RowLayout {
                         spacing: 6
@@ -427,12 +429,12 @@ ApplicationWindow {
                             focusPolicy: Qt.NoFocus
                             padding: 0
                             spacing: 6
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             onToggled: backend.setDoubleClick(checked)
                             contentItem: Text {
                                 text: doubleClickBox.text
                                 color: win.fg
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 leftPadding: doubleClickBox.indicator.width + doubleClickBox.spacing
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -442,7 +444,7 @@ ApplicationWindow {
                     Label {
                         text: qsTr("Delay")
                         color: win.muted
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                     }
                     RowLayout {
                         spacing: 6
@@ -455,7 +457,7 @@ ApplicationWindow {
                             to: 60
                             onCommitted: backend.setDelay(amount)
                         }
-                        Label { text: qsTr("s"); color: win.muted; font.pixelSize: 12 }
+                        Label { text: qsTr("s"); color: win.muted; font.pixelSize: 11 }
                         Label {
                             text: qsTr("0 = start now")
                             color: win.muted
@@ -467,7 +469,7 @@ ApplicationWindow {
                     Label {
                         text: qsTr("Position")
                         color: win.muted
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                     }
                     RowLayout {
                         spacing: 6
@@ -480,12 +482,12 @@ ApplicationWindow {
                             focusPolicy: Qt.NoFocus
                             padding: 0
                             spacing: 6
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             onToggled: backend.setFixedPosition(checked)
                             contentItem: Text {
                                 text: fixedPositionBox.text
                                 color: win.fg
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 leftPadding: fixedPositionBox.indicator.width + fixedPositionBox.spacing
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -510,8 +512,13 @@ ApplicationWindow {
                         }
                         Item { Layout.fillWidth: true }
                         TextButton {
-                            text: qsTr("Use current")
+                            text: "⌖"
+                            Layout.preferredWidth: 28
+                            fontSize: 14
                             enabled: backend.fixedPosition && backend.hyprAvailable
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Use current")
+                            Accessible.name: qsTr("Use current")
                             onClicked: backend.captureCursor()
                         }
                     }
@@ -521,7 +528,7 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: bindingsColumn.implicitHeight + 32
+                implicitHeight: bindingsColumn.implicitHeight + 24
                 color: win.surface
                 radius: Math.min(6, theme.radius)
                 border.width: 1
@@ -530,8 +537,8 @@ ApplicationWindow {
                 ColumnLayout {
                     id: bindingsColumn
                     anchors.fill: parent
-                    anchors.margins: 16
-                    spacing: 9
+                    anchors.margins: 12
+                    spacing: 6
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -539,7 +546,7 @@ ApplicationWindow {
                         Label {
                             text: qsTr("Custom Key Bindings")
                             color: win.fg
-                            font.pixelSize: 14
+                            font.pixelSize: 13
                             font.weight: Font.DemiBold
                         }
                         Item { Layout.fillWidth: true }
@@ -555,7 +562,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         text: qsTr("Any of these shortcuts starts or stops clicking.")
                         color: win.muted
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         wrapMode: Text.WordWrap
                     }
 
@@ -568,7 +575,7 @@ ApplicationWindow {
 
                             Rectangle {
                                 Layout.fillWidth: true
-                                implicitHeight: 34
+                                implicitHeight: 28
                                 color: win.inset
                                 radius: Math.min(4, theme.radius)
                                 border.width: 1
@@ -578,10 +585,10 @@ ApplicationWindow {
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 10
+                                    anchors.leftMargin: 8
                                     text: modelData.set ? modelData.label : qsTr("Not set")
                                     color: modelData.set ? win.fg : win.muted
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                 }
                             }
                             TextButton {
@@ -600,7 +607,7 @@ ApplicationWindow {
                         visible: backend.feedback.length > 0
                         text: backend.feedback
                         color: "#8fe39a"
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                     }
 
                     RowLayout {
@@ -629,7 +636,7 @@ ApplicationWindow {
                 visible: !backend.hotkeysSupported
                 text: qsTr("Global shortcuts are not available in this session. Use the Start button, or bind clicker --toggle in your desktop's shortcut settings.")
                 color: win.muted
-                font.pixelSize: 11
+                font.pixelSize: 10
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -638,7 +645,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 text: qsTr("Space start · Q quit · ? help")
                 color: win.muted
-                font.pixelSize: 11
+                font.pixelSize: 10
                 horizontalAlignment: Text.AlignHCenter
             }
         }

@@ -14,6 +14,7 @@ window.
 - An optional countdown before clicking starts, so you can switch to the
   target window or move the pointer first.
 - A fixed position, re-asserted while clicking so the pointer stays put.
+- A compact floating window, centered instead of tiled on Hyprland.
 - Up to three bindable global shortcuts (any Ctrl/Alt/Super combination).
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
@@ -55,8 +56,9 @@ After installing, unplug and replug nothing — just log out and back in, or run
 
 ## Use
 
-Launch Clicker from the app launcher, or run `clicker`. Click **Start**, or
-press **Space**. To stop, click **Stop** or press **Space** again.
+Launch Clicker from the app launcher, or run `clicker`. It opens as a small
+floating window centered on the screen. Click **Start**, or press **Space**.
+To stop, click **Stop** or press **Space** again.
 
 Set **Delay** to a number of seconds to get a countdown before the first
 click. The window shows the remaining seconds, and **Cancel** (or **Space**)
@@ -75,7 +77,8 @@ Wayland compositors Clicker shows **Unavailable**; bind `clicker --toggle` in
 the desktop's own shortcut settings instead.
 
 Fixed position moves the pointer to the saved spot before clicking and keeps it
-there while clicking runs. Use **Use current** to capture the pointer position.
+there while clicking runs. Use the crosshair button next to **Position** (hover
+it for the tooltip) to capture the current pointer position.
 
 Keyboard shortcuts in the window:
 
@@ -119,8 +122,10 @@ there is none.
   pretending a shortcut works; bind `clicker --toggle` in the desktop's
   shortcut settings. Fixed position remains Hyprland-only.
 - Double click counts as two clicks toward a limit.
-- The window is designed for tiling: its content stays at a readable width and
-  centers itself in larger tiles.
+- On Hyprland, Clicker adds a named runtime window rule so the window opens
+  floating, centered, and at its compact size. The rule is disabled on exit.
+  On X11 the window is a tool window, which most window managers keep floating.
+  If the window is made shorter than its content, the page scrolls.
 
 ## Translations
 
