@@ -139,8 +139,10 @@ struct X11Hotkeys {
                 XSetErrorHandler(previousHandler);
                 return false;
             }
+            // owner_events=False keeps delivery on the root grab even when the
+            // focused window belongs to another X client.
             for (unsigned variant : lockVariants())
-                XGrabKey(display, symbol, key.mods | variant, root, True,
+                XGrabKey(display, symbol, key.mods | variant, root, False,
                          GrabModeAsync, GrabModeAsync);
         }
         XSync(display, False);

@@ -17,6 +17,7 @@ window.
 - A compact floating window, centered instead of tiled on Hyprland.
 - Up to three bindable single-key global shortcuts. Each key is grabbed
   globally, so it takes over that key while Clicker is running.
+- Shortcuts fire while Sober/Roblox has focus on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
 - Command-line control for scripts.
@@ -82,6 +83,23 @@ the desktop's own shortcut settings instead.
 Fixed position moves the pointer to the saved spot before clicking and keeps it
 there while clicking runs. Use the crosshair button next to **Position** (hover
 it for the tooltip) to capture the current pointer position.
+
+### Sober and Roblox
+
+Sober runs Roblox as a native Wayland window (`org.vinegarhq.Sober`). On
+Hyprland, Clicker registers compositor shortcuts, so a bound key fires while
+Roblox has focus and does not require the Clicker window to be focused. This
+was verified with Z, X, and C while Sober was focused, including fullscreen.
+
+A single-key shortcut is consumed globally: while Clicker runs, Roblox does
+not receive that key. That is the tradeoff of binding Z/X/C. Prefer keys such
+as F6-F8 if the game uses letter keys. Clicker never grabs mouse buttons or
+monitors raw input.
+
+On a native X11 session the same keys are grabbed with XGrabKey. Clicker
+deliberately does not claim X11 support under Wayland/XWayland, where such
+grabs are not system-wide. Global shortcuts on other Wayland compositors are
+reported as unavailable rather than claimed as working.
 
 Keyboard shortcuts in the window:
 

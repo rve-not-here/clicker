@@ -82,6 +82,7 @@ private slots:
         QVERIFY(code.contains(QStringLiteral("hl.bind(\"C\"")));
         QVERIFY(code.contains(QStringLiteral("hl.dsp.exec_cmd(\"'/usr/bin/clicker' '--toggle'\")")));
         QVERIFY(code.contains(QStringLiteral("description = \"Clicker\"")));
+        QVERIFY(code.contains(QStringLiteral("repeating = false")));
 
         QCOMPARE(Hotkey::unbindCode(key), QStringLiteral("hl.unbind(\"C\")"));
     }

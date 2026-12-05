@@ -148,7 +148,9 @@ QString Hotkey::bindCode(const Key &key, const QString &executable, const QStrin
 
     // The description is how the app later recognizes its own binding in
     // `hyprctl binds`.
-    return QStringLiteral("hl.bind(%1, hl.dsp.exec_cmd(%2), {description = %3})")
+    // repeating=false is what stops a held key from firing the action again.
+    return QStringLiteral("hl.bind(%1, hl.dsp.exec_cmd(%2), "
+                          "{description = %3, repeating = false})")
         .arg(luaString(hyprKeys(key)), luaString(command), luaString(description));
 }
 
