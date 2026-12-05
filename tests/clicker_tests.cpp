@@ -42,7 +42,7 @@ private slots:
     {
         const auto key = Hotkey::fromQt(Qt::Key_C, Qt::MetaModifier | Qt::ShiftModifier);
         QVERIFY(key.valid());
-        QVERIFY(key.usable());
+        QVERIFY(!key.single());
         QCOMPARE(key.mods, unsigned(Hotkey::Super | Hotkey::Shift));
         QCOMPARE(key.key, QStringLiteral("C"));
         QCOMPARE(Hotkey::label(key), QStringLiteral("SUPER + SHIFT + C"));
@@ -64,19 +64,22 @@ private slots:
                  QStringLiteral("equal"));
     }
 
-    void shortcutNeedsARealModifier()
+    void shortcutAllowsBareKeys()
     {
         QVERIFY(!Hotkey::fromQt(Qt::Key_Shift, Qt::ShiftModifier).valid());
         QVERIFY(!Hotkey::fromQt(Qt::Key_Control, Qt::ControlModifier).valid());
 
         const auto bare = Hotkey::fromQt(Qt::Key_X, Qt::NoModifier);
         QVERIFY(bare.valid());
-        QVERIFY(!bare.usable());
+        QVERIFY(bare.single());
+        QCOMPARE(bare.mods, 0u);
+        QCOMPARE(bare.key, QStringLiteral("X"));
 
         const auto shifted = Hotkey::fromQt(Qt::Key_X, Qt::ShiftModifier);
-        QVERIFY(!shifted.usable());
+        QVERIFY(shifted.valid());
+        QVERIFY(!shifted.single());
 
-        QVERIFY(Hotkey::fromQt(Qt::Key_X, Qt::ControlModifier).usable());
+        QVERIFY(!Hotkey::fromQt(Qt::Key_X, Qt::ControlModifier).single());
     }
 
     void bindCodeIsLua()
@@ -138,7 +141,7 @@ private slots:
         settings.x = 300;
         settings.y = -20;
         settings.hotkeys = {{Hotkey::Super | Hotkey::Shift, QStringLiteral("C")},
-                            {Hotkey::Ctrl | Hotkey::Alt, QStringLiteral("F12")}};
+                            {0u, QStringLiteral("F12")}};
 
         QString error;
         QVERIFY2(settings.save(path, &error), qPrintable(error));
@@ -156,7 +159,7 @@ private slots:
         QCOMPARE(loaded.hotkeys.size(), 2);
         QCOMPARE(loaded.hotkeys[0].mods, unsigned(Hotkey::Super | Hotkey::Shift));
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
-        QCOMPARE(loaded.hotkeys[1].mods, unsigned(Hotkey::Ctrl | Hotkey::Alt));
+        QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F12"));
     }
 
@@ -296,8 +299,32 @@ private slots:
         QVERIFY(backend.error().contains(QStringLiteral("already used")));
         QVERIFY(!backend.bindings()[1].toMap().value("set").toBool());
 
-        QVERIFY(!backend.setBindingKey(1, Qt::Key_F10, Qt::NoModifier));
-        QVERIFY(backend.error().contains(QStringLiteral("Ctrl, Alt, or Super")));
+        QVERIFY(backend.setBindingKey(1, Qt::Key_F10, Qt::NoModifier));
+        QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
+                 QStringLiteral("F10"));
+        QVERIFY(backend.error().isEmpty());
+        QVERIFY(backend.singleKeyBinding());
+    }
+
+    void singleKeysArePersisted()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+
+        Backend backend(options);
+        QVERIFY(!backend.singleKeyBinding());
+        QCOMPARE(backend.addBinding(), 1);
+        QVERIFY(backend.setBindingKey(1, Qt::Key_Z, Qt::NoModifier));
+        QVERIFY(backend.singleKeyBinding());
+
+        Backend again(options);
+        QVERIFY(again.singleKeyBinding());
+        QCOMPARE(again.bindings()[1].toMap().value("label").toString(),
+                 QStringLiteral("Z"));
     }
 
     void atMostThreeBindings()

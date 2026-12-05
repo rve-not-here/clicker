@@ -566,6 +566,15 @@ ApplicationWindow {
                         wrapMode: Text.WordWrap
                     }
 
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.singleKeyBinding
+                        text: qsTr("Single-key shortcuts take over that key everywhere while Clicker is running.")
+                        color: "#d9b45a"
+                        font.pixelSize: 10
+                        wrapMode: Text.WordWrap
+                    }
+
                     Repeater {
                         model: backend.bindings
 

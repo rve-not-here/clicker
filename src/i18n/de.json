@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Verwenden Sie Eigene Tastenkürzel, um bis zu drei Kürzel hinzuzufügen, die in jeder App funktionieren.",
   "Unavailable": "Nicht verfügbar",
   "Any of these shortcuts starts or stops clicking.": "Jedes dieser Kürzel startet oder stoppt das Klicken.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Einzeltasten-Kürzel belegen diese Taste überall, solange Clicker läuft.",
   "Not set": "Nicht festgelegt",
   "Set Key": "Taste festlegen",
   "Remove": "Entfernen",

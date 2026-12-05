@@ -153,6 +153,13 @@ QVariantList Backend::bindings() const {
     return list;
 }
 
+bool Backend::singleKeyBinding() const {
+    for (const Hotkey::Key &key : m_settings.hotkeys)
+        if (key.single())
+            return true;
+    return false;
+}
+
 bool Backend::hotkeysSupported() const {
     return m_hotkeyService && m_hotkeyService->available();
 }
@@ -451,11 +458,6 @@ bool Backend::setBindingKey(int index, int key, int modifiers) {
         setError(tr("That key cannot be used in a shortcut."));
         return false;
     }
-    if (!candidate.usable()) {
-        setError(tr("Add Ctrl, Alt, or Super to the shortcut."));
-        return false;
-    }
-
     for (int i = 0; i < m_settings.hotkeys.size(); ++i) {
         if (i == index)
             continue;

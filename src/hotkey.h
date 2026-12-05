@@ -23,9 +23,9 @@ struct Key {
     QString key; // an xkb keysym name, such as C, F12, space, or left
 
     bool valid() const { return !key.isEmpty(); }
-    // A bare key (or Shift plus a key) would swallow normal typing, so a
-    // global shortcut needs at least one of Ctrl, Alt, or Super.
-    bool usable() const { return valid() && (mods & (Ctrl | Alt | Super)); }
+    // Single keys are allowed. They are grabbed globally, so while Clicker is
+    // running that key no longer reaches the focused application.
+    bool single() const { return valid() && mods == 0; }
 
     bool operator==(const Key &other) const { return mods == other.mods && key == other.key; }
     bool operator!=(const Key &other) const { return !(*this == other); }

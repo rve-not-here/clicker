@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Använd Anpassade snabbtangenter för att lägga till upp till tre snabbtangenter som fungerar i alla program.",
   "Unavailable": "Inte tillgänglig",
   "Any of these shortcuts starts or stops clicking.": "Alla dessa snabbtangenter startar eller stoppar klickandet.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Snabbtangenter med en enda tangent tar över den tangenten överallt medan Clicker körs.",
   "Not set": "Inte angiven",
   "Set Key": "Ange tangent",
   "Remove": "Ta bort",

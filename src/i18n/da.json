@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Brug Tilpassede tastaturgenveje til at tilføje op til tre genveje, der virker fra alle programmer.",
   "Unavailable": "Utilgængelig",
   "Any of these shortcuts starts or stops clicking.": "Enhver af disse genveje starter eller stopper klik.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Genveje med en enkelt tast overtager den tast overalt, mens Clicker kører.",
   "Not set": "Ikke angivet",
   "Set Key": "Vælg tast",
   "Remove": "Fjern",

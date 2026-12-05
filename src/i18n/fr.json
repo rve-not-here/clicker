@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Utilisez Raccourcis personnalisés pour ajouter jusqu’à trois raccourcis utilisables depuis n’importe quelle application.",
   "Unavailable": "Indisponible",
   "Any of these shortcuts starts or stops clicking.": "Chacun de ces raccourcis démarre ou arrête les clics.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Les raccourcis à une seule touche s’emparent de cette touche partout tant que Clicker fonctionne.",
   "Not set": "Non défini",
   "Set Key": "Définir la touche",
   "Remove": "Supprimer",

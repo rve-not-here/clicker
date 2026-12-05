@@ -33,6 +33,7 @@ class Backend : public QObject {
     Q_PROPERTY(qint64 clicks READ clicks NOTIFY clicksChanged)
 
     Q_PROPERTY(QVariantList bindings READ bindings NOTIFY bindingsChanged)
+    Q_PROPERTY(bool singleKeyBinding READ singleKeyBinding NOTIFY bindingsChanged)
     Q_PROPERTY(bool hotkeysSupported READ hotkeysSupported CONSTANT)
     Q_PROPERTY(QString hotkeyBackend READ hotkeyBackend CONSTANT)
     Q_PROPERTY(QString feedback READ feedback NOTIFY feedbackChanged)
@@ -67,6 +68,7 @@ public:
     qint64 clicks() const { return m_clicks; }
 
     QVariantList bindings() const;
+    bool singleKeyBinding() const;
     bool hotkeysSupported() const;
     QString hotkeyBackend() const;
     QString feedback() const { return m_feedback; }

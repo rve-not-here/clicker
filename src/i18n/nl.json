@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Gebruik Aangepaste sneltoetsen om maximaal drie sneltoetsen toe te voegen die in elke app werken.",
   "Unavailable": "Niet beschikbaar",
   "Any of these shortcuts starts or stops clicking.": "Elk van deze sneltoetsen start of stopt het klikken.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Sneltoetsen met één toets nemen die toets overal over zolang Clicker draait.",
   "Not set": "Niet ingesteld",
   "Set Key": "Toets instellen",
   "Remove": "Verwijderen",

@@ -29,6 +29,7 @@
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Usa Atajos personalizados para añadir hasta tres atajos que funcionen desde cualquier aplicación.",
   "Unavailable": "No disponible",
   "Any of these shortcuts starts or stops clicking.": "Cualquiera de estos atajos inicia o detiene los clics.",
+  "Single-key shortcuts take over that key everywhere while Clicker is running.": "Los atajos de una sola tecla se apropian de esa tecla en todas partes mientras Clicker está en marcha.",
   "Not set": "Sin asignar",
   "Set Key": "Asignar tecla",
   "Remove": "Quitar",
