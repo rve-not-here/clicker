@@ -116,8 +116,15 @@ bool UinputSink::click(MouseButton button) {
     return emitClick(BTN_LEFT);
 }
 
-ClickLoop::ClickLoop(ClickSink *sink, QObject *parent)
-    : QThread(parent), m_sink(sink) {}
+ClickLoop::ClickLoop(ClickSink *sink, const std::atomic<bool> *focused, QObject *parent)
+    : QThread(parent), m_sink(sink), m_focused(focused) {}
+
+// The gate and the focus flag are both atomics, so the loop can pause itself
+// the moment focus leaves Sober and resume on the same timer afterwards.
+bool ClickLoop::permitted() const {
+    return !m_focusRequired.load(std::memory_order_relaxed) || !m_focused ||
+           m_focused->load(std::memory_order_relaxed);
+}
 
 void ClickLoop::begin(int intervalMs, int jitterMs, MouseButton button, bool doubleClick, int limit) {
     m_intervalMs = std::clamp(intervalMs, 1, 60000);
@@ -144,9 +151,18 @@ void ClickLoop::run() {
     auto next = std::chrono::steady_clock::now();
 
     while (m_running.load(std::memory_order_relaxed)) {
+        // Wait quietly while Sober does not have focus. The loop stays alive,
+        // so enabling focus again needs no new timer or thread.
+        if (!permitted()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+            continue;
+        }
+
         const auto button = static_cast<MouseButton>(m_button.load(std::memory_order_relaxed));
         const int limit = m_limit.load(std::memory_order_relaxed);
 
+        if (!permitted())
+            continue;
         if (!m_sink->click(button)) {
             emit failed();
             break;
@@ -154,7 +170,7 @@ void ClickLoop::run() {
         ++clicks;
 
         bool finished = limit > 0 && clicks >= limit;
-        if (!finished && m_doubleClick.load(std::memory_order_relaxed)) {
+        if (!finished && m_doubleClick.load(std::memory_order_relaxed) && permitted()) {
             if (!m_sink->click(button)) {
                 emit failed();
                 break;

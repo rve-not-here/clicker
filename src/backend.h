@@ -30,6 +30,12 @@ class Backend : public QObject {
     Q_PROPERTY(bool fixedPosition READ fixedPosition NOTIFY positionChanged)
     Q_PROPERTY(int positionX READ positionX NOTIFY positionChanged)
     Q_PROPERTY(int positionY READ positionY NOTIFY positionChanged)
+    Q_PROPERTY(QString clickTarget READ clickTarget NOTIFY clickTargetChanged)
+    Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY profilesChanged)
+    Q_PROPERTY(QVariantList profiles READ profiles NOTIFY profilesChanged)
+    Q_PROPERTY(QString emergencyStopShortcut READ emergencyStopShortcut NOTIFY emergencyStopChanged)
+    Q_PROPERTY(bool emergencyStopEnabled READ emergencyStopEnabled NOTIFY emergencyStopChanged)
+    Q_PROPERTY(bool emergencyStopSupported READ emergencyStopSupported CONSTANT)
 
     Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -79,6 +85,12 @@ public:
     bool fixedPosition() const { return m_settings.fixedPosition; }
     int positionX() const { return m_settings.x; }
     int positionY() const { return m_settings.y; }
+    QString clickTarget() const { return m_settings.clickTarget; }
+    QString activeProfile() const { return m_settings.activeProfile; }
+    QVariantList profiles() const;
+    QString emergencyStopShortcut() const;
+    bool emergencyStopEnabled() const { return m_settings.emergencyStopEnabled; }
+    bool emergencyStopSupported() const;
 
     QString mode() const;
     bool running() const { return m_clicking || m_starting || m_keying; }
@@ -120,6 +132,16 @@ public:
     Q_INVOKABLE void setDelay(int value);
     Q_INVOKABLE void setFixedPosition(bool value);
     Q_INVOKABLE void setPosition(int x, int y);
+    Q_INVOKABLE void setClickTarget(const QString &target);
+    Q_INVOKABLE bool createProfile(const QString &name);
+    Q_INVOKABLE bool renameProfile(const QString &name);
+    Q_INVOKABLE bool duplicateProfile(const QString &name);
+    Q_INVOKABLE bool deleteProfile(const QString &name);
+    Q_INVOKABLE bool selectProfile(const QString &name);
+    Q_INVOKABLE bool setEmergencyStopKey(int key);
+    Q_INVOKABLE void setEmergencyStopEnabled(bool enabled);
+    Q_INVOKABLE void resetEmergencyStopKey();
+    Q_INVOKABLE void emergencyStop();
     Q_INVOKABLE void captureCursor();
     Q_INVOKABLE void prepareFloatingWindow();
     Q_INVOKABLE void resizeFloatingWindow(int width, int height);
@@ -145,6 +167,9 @@ signals:
     void limitChanged();
     void delayChanged();
     void positionChanged();
+    void clickTargetChanged();
+    void profilesChanged();
+    void emergencyStopChanged();
     void modeChanged();
     void runningChanged();
     void clickingChanged();
@@ -202,6 +227,7 @@ private:
     std::atomic<bool> *m_focusFlag = nullptr;
 
     std::unique_ptr<GlobalHotkeys> m_hotkeyService;
+    std::unique_ptr<GlobalHotkeys> m_emergencyHotkeyService;
     bool m_globalHotkeysEnabled = true;
 
     Mode m_mode = Mode::Clicker;
@@ -221,6 +247,7 @@ private:
     bool m_hyprAvailable = false;
     bool m_windowRuleAdded = false;
     bool m_captureActive = false;
+    bool m_emergencyStopped = false;
     QTimer m_startTimer;
     QTimer m_feedbackTimer;
     QTimer m_positionWatch;

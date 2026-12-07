@@ -1,8 +1,13 @@
 #include "backend.h"
 
 #include <QCoreApplication>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonParseError>
 #include <QProcess>
 #include <QStandardPaths>
+
+#include <algorithm>
 
 Backend::Backend()
     : Backend(Options()) {}
@@ -11,6 +16,14 @@ Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent),
       m_configPath(options.configPath.isEmpty() ? Settings::defaultPath() : options.configPath),
       m_globalHotkeysEnabled(options.globalHotkeys) {
+    bool migrateLegacyConfig = false;
+    QFile existingConfig(m_configPath);
+    if (existingConfig.open(QIODevice::ReadOnly)) {
+        QJsonParseError parseError;
+        const QJsonObject root = QJsonDocument::fromJson(existingConfig.readAll(), &parseError).object();
+        migrateLegacyConfig = parseError.error == QJsonParseError::NoError && !root.isEmpty() &&
+                              !root.contains(QStringLiteral("profiles"));
+    }
     m_settings = Settings::load(m_configPath);
 
     if (options.sink) {
@@ -23,7 +36,8 @@ Backend::Backend(const Options &options, QObject *parent)
             m_error = tr("Cannot open /dev/uinput: %1").arg(openError);
     }
 
-    m_loop = std::make_unique<ClickLoop>(m_sink, this);
+    const std::atomic<bool> *focus = options.soberFocus ? options.soberFocus : &m_soberFocused;
+    m_loop = std::make_unique<ClickLoop>(m_sink, focus, this);
     connect(m_loop.get(), &ClickLoop::progressed, this, [this](qint64 clicks) {
         m_clicks = clicks;
         emit clicksChanged();
@@ -95,6 +109,24 @@ Backend::Backend(const Options &options, QObject *parent)
         QString hotkeyError;
         if (!applyHotkeys(m_settings.hotkeys, &hotkeyError))
             setError(hotkeyError);
+
+        m_emergencyHotkeyService = std::make_unique<GlobalHotkeys>(
+            this, QStringLiteral("Clicker Emergency Stop"),
+            QStringList{QStringLiteral("--emergency-stop")});
+        connect(m_emergencyHotkeyService.get(), &GlobalHotkeys::triggered,
+                this, &Backend::emergencyStop);
+        if (m_settings.emergencyStopEnabled) {
+            QString emergencyError;
+            const bool conflicts = std::any_of(m_settings.hotkeys.cbegin(), m_settings.hotkeys.cend(), [this](const Hotkey::Key &key) {
+                return key.valid() && key.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0;
+            }) || std::any_of(m_settings.autoKeys.cbegin(), m_settings.autoKeys.cend(), [this](const Hotkey::Key &key) {
+                return key.valid() && key.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0;
+            });
+            if (conflicts)
+                setError(tr("Emergency Stop shortcut conflicts with a custom key binding."));
+            else if (!m_emergencyHotkeyService->apply({m_settings.emergencyStop}, &emergencyError))
+                setError(tr("Emergency Stop shortcut registration failed: %1").arg(emergencyError));
+        }
     }
 
     m_startTimer.setSingleShot(false);
@@ -128,6 +160,8 @@ Backend::Backend(const Options &options, QObject *parent)
     m_feedbackTimer.setSingleShot(true);
     m_feedbackTimer.setInterval(2500);
     connect(&m_feedbackTimer, &QTimer::timeout, this, [this] { setFeedback({}); });
+    if (migrateLegacyConfig)
+        save();
 }
 
 Backend::~Backend() {
@@ -138,6 +172,7 @@ Backend::~Backend() {
     if (m_keyLoop)
         m_keyLoop->end();
     m_hotkeyService.reset();
+    m_emergencyHotkeyService.reset();
 
     if (m_windowRuleAdded && m_hyprAvailable) {
         const QString disable = QStringLiteral(
@@ -170,6 +205,7 @@ void Backend::resizeFloatingWindow(int width, int height) {
 }
 
 bool Backend::save() {
+    m_settings.profiles.insert(m_settings.activeProfile, m_settings.toJson());
     QString error;
     if (!m_settings.save(m_configPath, &error)) {
         setError(tr("Could not save settings: %1").arg(error));
@@ -242,6 +278,208 @@ QString Backend::hotkeyBackend() const {
     return m_hotkeyService ? m_hotkeyService->description() : QString();
 }
 
+QVariantList Backend::profiles() const {
+    QVariantList result;
+    for (auto it = m_settings.profiles.cbegin(); it != m_settings.profiles.cend(); ++it)
+        result.append(it.key());
+    return result;
+}
+
+QString Backend::emergencyStopShortcut() const {
+    return m_settings.emergencyStop.valid() ? Hotkey::label(m_settings.emergencyStop)
+                                             : tr("Not set");
+}
+
+bool Backend::emergencyStopSupported() const {
+    return m_emergencyHotkeyService && m_emergencyHotkeyService->available();
+}
+
+bool Backend::createProfile(const QString &name) {
+    const QString normalized = name.trimmed();
+    if (normalized.isEmpty() || normalized.size() > 40) {
+        setError(tr("Enter a profile name of 1 to 40 characters."));
+        return false;
+    }
+    for (const QString &existing : m_settings.profiles.keys()) {
+        if (existing.compare(normalized, Qt::CaseInsensitive) == 0) {
+            setError(tr("A profile with that name already exists."));
+            return false;
+        }
+    }
+    m_settings.profiles.insert(normalized, m_settings.toJson());
+    if (!save())
+        return false;
+    emit profilesChanged();
+    setFeedback(tr("Profile created."));
+    return true;
+}
+
+bool Backend::renameProfile(const QString &name) {
+    const QString normalized = name.trimmed();
+    if (normalized.isEmpty() || normalized.size() > 40) {
+        setError(tr("Enter a profile name of 1 to 40 characters."));
+        return false;
+    }
+    for (const QString &existing : m_settings.profiles.keys()) {
+        if (existing != m_settings.activeProfile && existing.compare(normalized, Qt::CaseInsensitive) == 0) {
+            setError(tr("A profile with that name already exists."));
+            return false;
+        }
+    }
+    if (normalized == m_settings.activeProfile)
+        return true;
+    m_settings.profiles.insert(m_settings.activeProfile, m_settings.toJson());
+    m_settings.profiles.remove(m_settings.activeProfile);
+    m_settings.activeProfile = normalized;
+    if (!save())
+        return false;
+    emit profilesChanged();
+    setFeedback(tr("Profile renamed."));
+    return true;
+}
+
+bool Backend::duplicateProfile(const QString &name) {
+    const QString normalized = name.trimmed();
+    if (normalized.isEmpty() || normalized.size() > 40) {
+        setError(tr("Enter a profile name of 1 to 40 characters."));
+        return false;
+    }
+    for (const QString &existing : m_settings.profiles.keys()) {
+        if (existing.compare(normalized, Qt::CaseInsensitive) == 0) {
+            setError(tr("A profile with that name already exists."));
+            return false;
+        }
+    }
+    m_settings.profiles.insert(m_settings.activeProfile, m_settings.toJson());
+    m_settings.profiles.insert(normalized, m_settings.toJson());
+    if (!save())
+        return false;
+    emit profilesChanged();
+    setFeedback(tr("Profile duplicated."));
+    return true;
+}
+
+bool Backend::deleteProfile(const QString &name) {
+    if (!m_settings.profiles.contains(name) || m_settings.profiles.size() <= 1) {
+        setError(tr("Keep at least one profile."));
+        return false;
+    }
+    if (name == m_settings.activeProfile) {
+        QString next;
+        for (const QString &candidate : m_settings.profiles.keys())
+            if (candidate != name) { next = candidate; break; }
+        m_settings.profiles.remove(name);
+        const QMap<QString, QJsonObject> profiles = m_settings.profiles;
+        const Hotkey::Key emergency = m_settings.emergencyStop;
+        const bool emergencyEnabled = m_settings.emergencyStopEnabled;
+        stopAll();
+        m_settings = Settings::fromJson(profiles.value(next));
+        m_settings.profiles = profiles;
+        m_settings.activeProfile = next;
+        m_settings.emergencyStop = emergency;
+        m_settings.emergencyStopEnabled = emergencyEnabled;
+        save();
+        syncGlobalHotkeys();
+        emit intervalChanged(); emit jitterChanged(); emit buttonChanged(); emit doubleClickChanged();
+        emit limitChanged(); emit delayChanged(); emit positionChanged(); emit clickTargetChanged();
+        emit keyIntervalChanged(); emit autoKeysChanged(); emit bindingsChanged(); emit profilesChanged();
+        setFeedback(tr("Profile deleted."));
+        return true;
+    }
+    m_settings.profiles.remove(name);
+    if (!save())
+        return false;
+    emit profilesChanged();
+    setFeedback(tr("Profile deleted."));
+    return true;
+}
+
+bool Backend::selectProfile(const QString &name) {
+    if (name == m_settings.activeProfile)
+        return true;
+    if (!m_settings.profiles.contains(name))
+        return false;
+    stopAll();
+    m_settings.profiles.insert(m_settings.activeProfile, m_settings.toJson());
+    const QMap<QString, QJsonObject> profiles = m_settings.profiles;
+    const Hotkey::Key emergency = m_settings.emergencyStop;
+    const bool emergencyEnabled = m_settings.emergencyStopEnabled;
+    m_settings = Settings::fromJson(profiles.value(name));
+    m_settings.profiles = profiles;
+    m_settings.activeProfile = name;
+    m_settings.emergencyStop = emergency;
+    m_settings.emergencyStopEnabled = emergencyEnabled;
+    save();
+    syncGlobalHotkeys();
+    emit intervalChanged(); emit jitterChanged(); emit buttonChanged(); emit doubleClickChanged();
+    emit limitChanged(); emit delayChanged(); emit positionChanged(); emit clickTargetChanged();
+    emit keyIntervalChanged(); emit autoKeysChanged(); emit bindingsChanged(); emit profilesChanged();
+    setFeedback(tr("Profile switched. Automation remains stopped."));
+    return true;
+}
+
+bool Backend::setEmergencyStopKey(int key) {
+    const Hotkey::Key candidate = Hotkey::fromQt(key);
+    if (!candidate.valid()) {
+        setError(tr("That key cannot be used as an emergency shortcut."));
+        return false;
+    }
+    for (const Hotkey::Key &binding : m_settings.hotkeys)
+        if (binding.valid() && binding.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+            setError(tr("The emergency key conflicts with a custom shortcut."));
+            return false;
+        }
+    for (const Hotkey::Key &binding : m_settings.autoKeys)
+        if (binding.valid() && binding.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+            setError(tr("The emergency key conflicts with an Auto Key."));
+            return false;
+        }
+    if (m_settings.emergencyStop == candidate)
+        return true;
+    if (m_emergencyHotkeyService && m_settings.emergencyStopEnabled) {
+        QString error;
+        if (!m_emergencyHotkeyService->apply({candidate}, &error)) {
+            setError(tr("Emergency Stop shortcut registration failed: %1").arg(error));
+            return false;
+        }
+    }
+    m_settings.emergencyStop = candidate;
+    save();
+    clearError();
+    emit emergencyStopChanged();
+    setFeedback(tr("Emergency Stop shortcut saved."));
+    return true;
+}
+
+void Backend::setEmergencyStopEnabled(bool enabled) {
+    if (enabled == m_settings.emergencyStopEnabled)
+        return;
+    if (m_emergencyHotkeyService) {
+        QString error;
+        if (enabled && !m_emergencyHotkeyService->apply({m_settings.emergencyStop}, &error)) {
+            setError(tr("Emergency Stop shortcut registration failed: %1").arg(error));
+            return;
+        }
+        if (!enabled)
+            m_emergencyHotkeyService->clear();
+    }
+    m_settings.emergencyStopEnabled = enabled;
+    save();
+    emit emergencyStopChanged();
+}
+
+void Backend::resetEmergencyStopKey() {
+    setEmergencyStopKey(Qt::Key_F12);
+}
+
+void Backend::emergencyStop() {
+    m_emergencyStopped = true;
+    stopAll();
+    m_startTimer.stop();
+    m_positionWatch.stop();
+    setFeedback(tr("Automation stopped"));
+}
+
 bool Backend::applyHotkeys(const QList<Hotkey::Key> &keys, QString *error) {
     QList<Hotkey::Key> usable;
     for (const Hotkey::Key &key : keys)
@@ -266,6 +504,8 @@ void Backend::syncGlobalHotkeys() {
 }
 
 void Backend::beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit) {
+    if (m_emergencyStopped)
+        return;
     if (!m_sink->isOpen()) {
         QString openError;
         if (!m_sink->open(&openError)) {
@@ -285,6 +525,7 @@ void Backend::beginRun(int interval, int jitter, MouseButton button, bool double
         m_positionWatch.start();
     }
 
+    m_loop->setFocusRequired(m_settings.clickTarget == QStringLiteral("sober"));
     m_loop->begin(interval, jitter, button, doubleClick, limit);
 }
 
@@ -319,6 +560,7 @@ void Backend::setMode(const QString &mode) {
 }
 
 void Backend::start() {
+    m_emergencyStopped = false;
     if (m_mode == Mode::Clicker) {
         stopAutoKey();
         startClicker();
@@ -435,7 +677,7 @@ void Backend::startAutoKey() {
 }
 
 void Backend::beginAutoKeyLoop() {
-    if (m_mode != Mode::AutoKey || !m_keying || m_keyLoop->isRunning())
+    if (m_emergencyStopped || m_mode != Mode::AutoKey || !m_keying || m_keyLoop->isRunning())
         return;
 
     QList<int> codes;
@@ -548,6 +790,18 @@ void Backend::setPosition(int x, int y) {
     m_settings.y = y;
     save();
     emit positionChanged();
+}
+
+void Backend::setClickTarget(const QString &target) {
+    const QString normalized = target == QStringLiteral("sober") ? QStringLiteral("sober")
+                                                                  : QStringLiteral("any");
+    if (normalized == m_settings.clickTarget)
+        return;
+    m_settings.clickTarget = normalized;
+    save();
+    emit clickTargetChanged();
+    if (m_loop)
+        m_loop->setFocusRequired(normalized == QStringLiteral("sober"));
 }
 
 bool Backend::moveCursorToPosition() {
@@ -664,6 +918,10 @@ bool Backend::setBindingKey(int index, int key) {
         setError(tr("That key cannot be used as a shortcut."));
         return false;
     }
+    if (candidate.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for Emergency Stop."));
+        return false;
+    }
     for (int i = 0; i < m_settings.hotkeys.size(); ++i) {
         if (i == index)
             continue;
@@ -748,6 +1006,10 @@ bool Backend::setAutoKey(int index, int key) {
     }
     if (Hotkey::linuxKeyCode(candidate.key) == 0) {
         setError(tr("%1 cannot be pressed by Auto Key.").arg(Hotkey::label(candidate)));
+        return false;
+    }
+    if (candidate.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for Emergency Stop."));
         return false;
     }
     for (int i = 0; i < m_settings.autoKeys.size(); ++i) {

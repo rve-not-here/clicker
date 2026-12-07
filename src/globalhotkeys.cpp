@@ -193,7 +193,9 @@ struct X11Hotkeys {
 struct X11Hotkeys {};
 #endif // HAVE_X11
 
-GlobalHotkeys::GlobalHotkeys(QObject *parent) : QObject(parent) {
+GlobalHotkeys::GlobalHotkeys(QObject *parent, const QString &description,
+                             const QStringList &arguments)
+    : QObject(parent), m_description(description), m_arguments(arguments) {
     const QString hyprctl = QStandardPaths::findExecutable(QStringLiteral("hyprctl"));
     if (!qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") && !hyprctl.isEmpty()) {
         m_environment = Environment::Hyprland;
@@ -297,7 +299,7 @@ bool GlobalHotkeys::bindHyprland(const QList<Hotkey::Key> &keys, QString *error)
             continue;
         seen.insert(id);
 
-        if (Hotkey::hasBind(binds, key, QStringLiteral("Clicker")))
+        if (Hotkey::hasBind(binds, key, m_description))
             continue;
         const QString conflict = Hotkey::conflict(binds, key);
         if (!conflict.isEmpty()) {
@@ -308,7 +310,7 @@ bool GlobalHotkeys::bindHyprland(const QList<Hotkey::Key> &keys, QString *error)
         }
 
         const QString code = Hotkey::bindCode(key, QCoreApplication::applicationFilePath(),
-                                              {QStringLiteral("--toggle")}, QStringLiteral("Clicker"));
+                                              m_arguments, m_description);
         if (!runHypr({QStringLiteral("eval"), code}, nullptr, error))
             return false;
     }
@@ -327,7 +329,7 @@ bool GlobalHotkeys::unbindHyprland(const QList<Hotkey::Key> &keys, QString *erro
         return false;
 
     for (const Hotkey::Key &key : keys) {
-        if (!key.valid() || !Hotkey::hasBind(binds, key, QStringLiteral("Clicker")))
+        if (!key.valid() || !Hotkey::hasBind(binds, key, m_description))
             continue;
         if (!runHypr({QStringLiteral("eval"), Hotkey::unbindCode(key)}, nullptr, error))
             return false;
@@ -351,12 +353,12 @@ void GlobalHotkeys::watchHyprland() {
         if (seen.contains(id))
             continue;
         seen.insert(id);
-        if (Hotkey::hasBind(binds, key, QStringLiteral("Clicker")))
+        if (Hotkey::hasBind(binds, key, m_description))
             continue;
         if (!Hotkey::conflict(binds, key).isEmpty())
             continue;
         const QString code = Hotkey::bindCode(key, QCoreApplication::applicationFilePath(),
-                                              {QStringLiteral("--toggle")}, QStringLiteral("Clicker"));
+                                              m_arguments, m_description);
         runHypr({QStringLiteral("eval"), code});
     }
 }

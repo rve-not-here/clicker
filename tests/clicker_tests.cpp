@@ -1,5 +1,7 @@
 #include <QDir>
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -192,6 +194,63 @@ private slots:
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
         QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F12"));
+    }
+
+    void settingsMigrateLegacyConfigToDefaultProfile()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"interval":37,"autoKeys":[{"key":"Z"}],"clickTarget":"sober"})");
+        file.close();
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.activeProfile, QStringLiteral("Default"));
+        QVERIFY(loaded.profiles.contains(QStringLiteral("Default")));
+        QCOMPARE(loaded.interval, 37);
+        QCOMPARE(loaded.autoKeys.first().key, QStringLiteral("Z"));
+        QCOMPARE(loaded.clickTarget, QStringLiteral("sober"));
+    }
+
+    void backendPersistsLegacyProfileMigration()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"interval":44})");
+        file.close();
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = path;
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        QFile migrated(path);
+        QVERIFY(migrated.open(QIODevice::ReadOnly));
+        const QJsonObject root = QJsonDocument::fromJson(migrated.readAll()).object();
+        QCOMPARE(root.value(QStringLiteral("activeProfile")).toString(), QStringLiteral("Default"));
+        QVERIFY(root.value(QStringLiteral("profiles")).toObject().contains(QStringLiteral("Default")));
+        QCOMPARE(backend.interval(), 44);
+    }
+
+    void settingsPersistProfilesAndEmergencyShortcut()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        Settings settings;
+        settings.activeProfile = QStringLiteral("Raid");
+        settings.emergencyStop = {0u, QStringLiteral("F12")};
+        settings.profiles.insert(QStringLiteral("Default"), settings.toJson());
+        settings.interval = 27;
+        settings.profiles.insert(QStringLiteral("Raid"), settings.toJson());
+        QString error;
+        QVERIFY2(settings.save(path, &error), qPrintable(error));
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.activeProfile, QStringLiteral("Raid"));
+        QCOMPARE(loaded.interval, 27);
+        QCOMPARE(loaded.emergencyStop.key, QStringLiteral("F12"));
+        QCOMPARE(loaded.profiles.size(), 2);
     }
 
     void settingsFallBackToDefaults()
@@ -500,6 +559,152 @@ private slots:
         QVERIFY(backend.clicking());
         QVERIFY(!backend.keying());
         backend.stop();
+    }
+
+    void emergencyStopStopsBothModesAndCanRestartManually()
+    {
+        QTemporaryDir dir;
+        FakeSink clickSink;
+        FakeKeySink keySink;
+        std::atomic<bool> focused{true};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &clickSink;
+        options.keySink = &keySink;
+        options.soberFocus = &focused;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setInterval(5);
+        backend.start();
+        QTRY_VERIFY_WITH_TIMEOUT(clickSink.clicks > 0, 1000);
+        backend.emergencyStop();
+        QVERIFY(!backend.running());
+        const int stoppedAt = clickSink.clicks;
+        QTest::qWait(40);
+        QCOMPARE(clickSink.clicks, stoppedAt);
+        QCOMPARE(backend.feedback(), QStringLiteral("Automation stopped"));
+        backend.start();
+        QVERIFY(backend.clicking());
+        backend.stop();
+    }
+
+    void emergencyStopStopsAutoKeyWhileFocused()
+    {
+        QTemporaryDir dir;
+        FakeSink clickSink;
+        FakeKeySink keySink;
+        std::atomic<bool> focused{true};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &clickSink;
+        options.keySink = &keySink;
+        options.soberFocus = &focused;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setMode(QStringLiteral("key"));
+        QCOMPARE(backend.addAutoKey(), 0);
+        QVERIFY(backend.setAutoKey(0, Qt::Key_Z));
+        backend.setKeyInterval(5);
+        backend.start();
+        QTRY_VERIFY_WITH_TIMEOUT(keySink.presses > 0, 1000);
+        backend.emergencyStop();
+        QVERIFY(!backend.running());
+        const int stoppedAt = keySink.presses;
+        QTest::qWait(40);
+        QCOMPARE(keySink.presses, stoppedAt);
+        QVERIFY(backend.feedback() == QStringLiteral("Automation stopped"));
+    }
+
+    void profilesAreIndependentAndSwitchingStopsAutomation()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setInterval(31);
+        QVERIFY(backend.createProfile(QStringLiteral("Fast")));
+        QVERIFY(backend.selectProfile(QStringLiteral("Fast")));
+        QCOMPARE(backend.interval(), 31);
+        backend.setInterval(9);
+        backend.start();
+        QVERIFY(backend.clicking());
+        QVERIFY(backend.createProfile(QStringLiteral("Slow")));
+        QVERIFY(backend.selectProfile(QStringLiteral("Slow")));
+        QVERIFY(!backend.clicking());
+        QCOMPARE(backend.interval(), 9);
+        backend.setInterval(80);
+        QVERIFY(backend.selectProfile(QStringLiteral("Fast")));
+        QCOMPARE(backend.interval(), 9);
+        QVERIFY(!backend.running());
+        QVERIFY(!backend.createProfile(QStringLiteral("fast")));
+        Backend selectedAgain(options);
+        QCOMPARE(selectedAgain.activeProfile(), QStringLiteral("Fast"));
+        QCOMPARE(selectedAgain.interval(), 9);
+        QVERIFY(backend.deleteProfile(QStringLiteral("Fast")));
+        QVERIFY(backend.profiles().size() >= 2);
+        Backend restored(options);
+        QCOMPARE(restored.activeProfile(), QStringLiteral("Default"));
+        QCOMPARE(restored.interval(), 31);
+    }
+
+    void profilesCanBeRenamedAndDuplicatedIndependently()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setInterval(24);
+        QVERIFY(backend.renameProfile(QStringLiteral("Farm")));
+        QCOMPARE(backend.activeProfile(), QStringLiteral("Farm"));
+        QVERIFY(backend.duplicateProfile(QStringLiteral("Farm copy")));
+        QCOMPARE(backend.profiles().size(), 2);
+        QVERIFY(backend.selectProfile(QStringLiteral("Farm copy")));
+        backend.setInterval(91);
+        QVERIFY(backend.selectProfile(QStringLiteral("Farm")));
+        QCOMPARE(backend.interval(), 24);
+    }
+
+    void soberOnlyTargetIsSavedPerProfile()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setClickTarget(QStringLiteral("sober"));
+        QVERIFY(backend.createProfile(QStringLiteral("Sober")));
+        backend.setClickTarget(QStringLiteral("any"));
+        QVERIFY(backend.selectProfile(QStringLiteral("Sober")));
+        QCOMPARE(backend.clickTarget(), QStringLiteral("sober"));
+        QVERIFY(backend.selectProfile(QStringLiteral("Default")));
+        QCOMPARE(backend.clickTarget(), QStringLiteral("any"));
+    }
+
+    void emergencyShortcutCanBeChangedDisabledAndReset()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        QVERIFY(backend.setEmergencyStopKey(Qt::Key_F10));
+        QCOMPARE(backend.emergencyStopShortcut(), QStringLiteral("F10"));
+        QCOMPARE(backend.addBinding(), 1);
+        QVERIFY(!backend.setBindingKey(1, Qt::Key_F10));
+        backend.setEmergencyStopEnabled(false);
+        QVERIFY(!backend.emergencyStopEnabled());
+        backend.resetEmergencyStopKey();
+        QCOMPARE(backend.emergencyStopShortcut(), QStringLiteral("F12"));
     }
 
     void startDelayCanBeCancelled()

@@ -25,7 +25,9 @@ public:
         X11
     };
 
-    explicit GlobalHotkeys(QObject *parent = nullptr);
+    explicit GlobalHotkeys(QObject *parent = nullptr,
+                           const QString &description = QStringLiteral("Clicker"),
+                           const QStringList &arguments = {QStringLiteral("--toggle")});
     ~GlobalHotkeys() override;
 
     Environment environment() const { return m_environment; }
@@ -49,6 +51,8 @@ private:
 
     Environment m_environment = Environment::Unsupported;
     QString m_hyprctl;
+    QString m_description;
+    QStringList m_arguments;
     QList<Hotkey::Key> m_keys; // the shortcuts currently registered
     QTimer m_hyprWatch;
     std::unique_ptr<X11Hotkeys> m_x11;

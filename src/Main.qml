@@ -27,6 +27,7 @@ ApplicationWindow {
     property bool capturing: false
     property int captureIndex: -1
     property string captureKind: "shortcut"
+    property string profileAction: "create"
     property bool helpVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
                                 || limitField.activeFocus || delayField.activeFocus
@@ -64,7 +65,9 @@ ApplicationWindow {
     }
 
     function assignCaptureKey(key) {
-        const accepted = captureKind === "autokey"
+        const accepted = captureKind === "emergency"
+                         ? backend.setEmergencyStopKey(key)
+                         : captureKind === "autokey"
                          ? backend.setAutoKey(captureIndex, key)
                          : backend.setBindingKey(captureIndex, key)
         if (accepted)
@@ -338,6 +341,105 @@ ApplicationWindow {
                 }
             }
 
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Label {
+                    text: qsTr("Profile")
+                    color: win.muted
+                    font.pixelSize: 10
+                }
+                ComboBox {
+                    id: profileSelector
+                    Layout.fillWidth: true
+                    implicitHeight: 25
+                    model: backend.profiles
+                    currentIndex: Math.max(0, backend.profiles.indexOf(backend.activeProfile))
+                    font.pixelSize: 10
+                    onActivated: index => backend.selectProfile(model[index])
+                }
+                IconButton {
+                    text: "+"
+                    tip: qsTr("Create Profile")
+                    onClicked: { win.profileAction = "create"; profileNameField.text = ""; profileDialog.open() }
+                }
+                IconButton {
+                    text: "✎"
+                    tip: qsTr("Rename Profile")
+                    onClicked: { win.profileAction = "rename"; profileNameField.text = backend.activeProfile; profileDialog.open() }
+                }
+                IconButton {
+                    text: "⧉"
+                    tip: qsTr("Duplicate Profile")
+                    onClicked: { win.profileAction = "duplicate"; profileNameField.text = backend.activeProfile + " copy"; profileDialog.open() }
+                }
+                IconButton {
+                    text: "−"
+                    tip: qsTr("Delete Profile")
+                    enabled: backend.profiles.length > 1
+                    onClicked: deleteProfileDialog.open()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: emergencyColumn.implicitHeight + 16
+                color: win.surface
+                radius: Math.min(5, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: emergencyColumn
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: qsTr("Emergency Stop")
+                            color: win.fg
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        Item { Layout.fillWidth: true }
+                        CompactCheckBox {
+                            text: qsTr("Enabled")
+                            checked: backend.emergencyStopEnabled
+                            onToggled: backend.setEmergencyStopEnabled(checked)
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        KeyChip { keyLabel: backend.emergencyStopShortcut; assigned: true }
+                        IconButton {
+                            text: "✎"
+                            tip: qsTr("Set Emergency Stop Key")
+                            onClicked: win.beginCapture(-1, "emergency")
+                        }
+                        IconButton {
+                            text: "↺"
+                            tip: qsTr("Reset to Default")
+                            onClicked: backend.resetEmergencyStopKey()
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            visible: !backend.emergencyStopSupported
+                            text: qsTr("Global shortcut unavailable; use Stop below.")
+                            color: "#d9b45a"
+                            font.pixelSize: 9
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Stops both automation modes and releases virtual inputs.")
+                        color: win.muted
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 visible: backend.error.length > 0
@@ -593,6 +695,16 @@ ApplicationWindow {
                             onClicked: backend.captureCursor()
                         }
                     }
+
+                    FieldLabel { text: qsTr("Target") }
+                    ComboBox {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 24
+                        font.pixelSize: 10
+                        model: [qsTr("Any Application"), qsTr("Sober Only")]
+                        currentIndex: backend.clickTarget === "sober" ? 1 : 0
+                        onActivated: backend.setClickTarget(index === 1 ? "sober" : "any")
+                    }
                 }
             }
 
@@ -821,6 +933,38 @@ ApplicationWindow {
             }
 
         }
+    }
+
+    Dialog {
+        id: profileDialog
+        title: win.profileAction === "create" ? qsTr("Create Profile")
+              : win.profileAction === "rename" ? qsTr("Rename Profile") : qsTr("Duplicate Profile")
+        modal: true
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        width: Math.min(300, win.width - 32)
+        anchors.centerIn: parent
+        onAccepted: {
+            if (win.profileAction === "create") backend.createProfile(profileNameField.text)
+            else if (win.profileAction === "rename") backend.renameProfile(profileNameField.text)
+            else backend.duplicateProfile(profileNameField.text)
+        }
+        TextField {
+            id: profileNameField
+            placeholderText: qsTr("Profile name")
+            maximumLength: 40
+            width: parent.width
+        }
+    }
+
+    Dialog {
+        id: deleteProfileDialog
+        title: qsTr("Delete Profile")
+        modal: true
+        standardButtons: Dialog.Yes | Dialog.No
+        width: Math.min(300, win.width - 32)
+        anchors.centerIn: parent
+        onAccepted: backend.deleteProfile(backend.activeProfile)
+        Label { text: qsTr("Delete the active profile?"); color: win.fg }
     }
 
     // Dimmed prompt while waiting for the new shortcut.

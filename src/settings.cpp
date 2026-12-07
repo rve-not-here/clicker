@@ -16,12 +16,53 @@ QString Settings::defaultPath() {
 }
 
 Settings Settings::load(const QString &path) {
-    Settings settings;
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
+    if (!file.open(QIODevice::ReadOnly)) {
+        Settings settings;
+        settings.profiles.insert(settings.activeProfile, settings.toJson());
         return settings;
+    }
 
-    const QJsonObject object = QJsonDocument::fromJson(file.readAll()).object();
+    const QJsonObject root = QJsonDocument::fromJson(file.readAll()).object();
+    if (root.isEmpty()) {
+        Settings settings;
+        settings.profiles.insert(settings.activeProfile, settings.toJson());
+        return settings;
+    }
+
+    Settings settings = fromJson(root);
+    const QJsonObject storedProfiles = root.value("profiles").toObject();
+    if (!storedProfiles.isEmpty()) {
+        QMap<QString, QJsonObject> profiles;
+        for (auto it = storedProfiles.begin(); it != storedProfiles.end(); ++it) {
+            if (it.key().trimmed().isEmpty() || !it.value().isObject())
+                continue;
+            profiles.insert(it.key(), it.value().toObject());
+        }
+        if (profiles.isEmpty())
+            profiles.insert(QStringLiteral("Default"), settings.toJson());
+        const QString wanted = root.value("activeProfile").toString();
+        const QString active = profiles.contains(wanted) ? wanted : profiles.firstKey();
+        const Hotkey::Key emergency = settings.emergencyStop;
+        const bool emergencyEnabled = settings.emergencyStopEnabled;
+        settings = fromJson(profiles.value(active));
+        settings.profiles = profiles;
+        settings.activeProfile = active;
+        settings.emergencyStop = emergency;
+        settings.emergencyStopEnabled = emergencyEnabled;
+    } else {
+        settings.activeProfile = QStringLiteral("Default");
+        settings.profiles.insert(settings.activeProfile, settings.toJson());
+    }
+    settings.emergencyStop = Hotkey::Key{0u, root.value("emergencyStopKey").toString(QStringLiteral("F12"))};
+    if (!settings.emergencyStop.valid())
+        settings.emergencyStop = Hotkey::Key{0u, QStringLiteral("F12")};
+    settings.emergencyStopEnabled = root.value("emergencyStopEnabled").toBool(true);
+    return settings;
+}
+
+Settings Settings::fromJson(const QJsonObject &object) {
+    Settings settings;
     if (object.isEmpty())
         return settings;
 
@@ -41,6 +82,13 @@ Settings Settings::load(const QString &path) {
     settings.fixedPosition = object.value("fixedPosition").toBool(settings.fixedPosition);
     settings.x = object.value("x").toInt(settings.x);
     settings.y = object.value("y").toInt(settings.y);
+
+    // Newer configs can restrict Auto Clicker to Sober. Anything unknown, and
+    // every config written before this option existed, stays on "any".
+    const QString target = object.value("clickTarget").toString(settings.clickTarget);
+    settings.clickTarget = target == "sober" ? "sober" : "any";
+    settings.iconX = object.value("iconX").toInt(settings.iconX);
+    settings.iconY = object.value("iconY").toInt(settings.iconY);
 
     // Configs from older versions have one "hotkey" object. Newer ones have a
     // "hotkeys" array; an empty array means the user removed every binding.
@@ -92,14 +140,7 @@ Settings Settings::load(const QString &path) {
     return settings;
 }
 
-bool Settings::save(const QString &path, QString *error) const {
-    const QFileInfo info(path);
-    if (!QDir().mkpath(info.absolutePath())) {
-        if (error)
-            *error = QStringLiteral("Could not create %1").arg(info.absolutePath());
-        return false;
-    }
-
+QJsonObject Settings::toJson() const {
     QJsonObject object;
     object.insert("interval", interval);
     object.insert("jitter", jitter);
@@ -111,6 +152,9 @@ bool Settings::save(const QString &path, QString *error) const {
     object.insert("fixedPosition", fixedPosition);
     object.insert("x", x);
     object.insert("y", y);
+    object.insert("clickTarget", clickTarget);
+    object.insert("iconX", iconX);
+    object.insert("iconY", iconY);
     QJsonArray hotkeyArray;
     for (const Hotkey::Key &key : hotkeys) {
         QJsonObject hotkeyObject;
@@ -119,7 +163,6 @@ bool Settings::save(const QString &path, QString *error) const {
         hotkeyArray.append(hotkeyObject);
     }
     object.insert("hotkeys", hotkeyArray);
-
     QJsonArray autoKeyArray;
     for (const Hotkey::Key &key : autoKeys) {
         QJsonObject keyObject;
@@ -127,6 +170,28 @@ bool Settings::save(const QString &path, QString *error) const {
         autoKeyArray.append(keyObject);
     }
     object.insert("autoKeys", autoKeyArray);
+    return object;
+}
+
+bool Settings::save(const QString &path, QString *error) const {
+    const QFileInfo info(path);
+    if (!QDir().mkpath(info.absolutePath())) {
+        if (error)
+            *error = QStringLiteral("Could not create %1").arg(info.absolutePath());
+        return false;
+    }
+
+    QJsonObject object = toJson();
+    QJsonObject storedProfiles;
+    for (auto it = profiles.begin(); it != profiles.end(); ++it)
+        storedProfiles.insert(it.key(), it.value());
+    if (storedProfiles.isEmpty())
+        storedProfiles.insert(activeProfile, toJson());
+    storedProfiles.insert(activeProfile, toJson());
+    object.insert("profiles", storedProfiles);
+    object.insert("activeProfile", activeProfile);
+    object.insert("emergencyStopKey", emergencyStop.key);
+    object.insert("emergencyStopEnabled", emergencyStopEnabled);
 
     // Written beside the target and renamed, so a crash never leaves half a
     // config behind.
@@ -136,7 +201,12 @@ bool Settings::save(const QString &path, QString *error) const {
             *error = file.errorString();
         return false;
     }
-    file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
+    const QByteArray payload = QJsonDocument(object).toJson(QJsonDocument::Indented);
+    if (file.write(payload) != payload.size()) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
     if (!file.commit()) {
         if (error)
             *error = file.errorString();
