@@ -923,9 +923,11 @@ private slots:
     {
         QTemporaryDir dir;
         FakeSink sink;
+        std::atomic<bool> focus {false};
         Backend::Options options;
         options.configPath = dir.filePath("config.json");
         options.sink = &sink;
+        options.soberFocus = &focus;
         options.globalHotkeys = false;
         Backend backend(options);
         backend.setClickTarget(QStringLiteral("sober"));
