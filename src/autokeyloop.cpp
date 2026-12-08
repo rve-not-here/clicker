@@ -1,6 +1,7 @@
 #include "autokeyloop.h"
 
 #include "hotkey.h"
+#include "uinputwrite.h"
 
 #include <QElapsedTimer>
 
@@ -85,7 +86,7 @@ bool UinputKeyboardSink::press(int keyCode) {
 
     // One write keeps the press and release together, so stopping never
     // leaves a key held down.
-    return ::write(m_fd, events, sizeof(events)) == static_cast<ssize_t>(sizeof(events));
+    return writeUinputEvents(m_fd, events, sizeof(events));
 }
 
 AutoKeyLoop::AutoKeyLoop(KeySink *sink, const std::atomic<bool> *focused, QObject *parent)

@@ -14,10 +14,13 @@
 #include "hotkey.h"
 #include "localipc.h"
 #include "settings.h"
+#include "uinputwrite.h"
 
 #include <atomic>
+#include <thread>
 
 #include <linux/input-event-codes.h>
+#include <unistd.h>
 
 class FakeSink : public ClickSink {
 public:
@@ -984,6 +987,55 @@ private slots:
         backend.start();
         QTRY_VERIFY_WITH_TIMEOUT(!backend.clicking(), 2000);
         QVERIFY(!backend.error().isEmpty());
+    }
+
+    void uinputWritesReachTheDescriptor()
+    {
+        int descriptors[2] = {-1, -1};
+        QVERIFY(::pipe(descriptors) == 0);
+        const QByteArray payload = QByteArrayLiteral("press and release");
+
+        QVERIFY(writeUinputEvents(descriptors[1], payload.constData(), payload.size()));
+        ::close(descriptors[1]);
+        descriptors[1] = -1;
+
+        char buffer[64] = {};
+        const ssize_t count = ::read(descriptors[0], buffer, sizeof(buffer));
+        ::close(descriptors[0]);
+        QCOMPARE(static_cast<qint64>(count), static_cast<qint64>(payload.size()));
+        QCOMPARE(QByteArray(buffer, static_cast<int>(count)), payload);
+    }
+
+    void uinputWritesLargeBatchesCompletely()
+    {
+        int descriptors[2] = {-1, -1};
+        QVERIFY(::pipe(descriptors) == 0);
+        const QByteArray payload(1024 * 1024, 'x');
+
+        QByteArray received;
+        received.reserve(payload.size());
+        std::thread reader([&] {
+            char buffer[4096];
+            while (received.size() < payload.size()) {
+                const ssize_t count = ::read(descriptors[0], buffer, sizeof(buffer));
+                if (count <= 0)
+                    break;
+                received.append(buffer, static_cast<int>(count));
+            }
+        });
+
+        const bool result = writeUinputEvents(descriptors[1], payload.constData(), payload.size());
+        ::close(descriptors[1]);
+        reader.join();
+        ::close(descriptors[0]);
+
+        QVERIFY(result);
+        QCOMPARE(received, payload);
+    }
+
+    void uinputWritesFailOnABadDescriptor()
+    {
+        QVERIFY(!writeUinputEvents(-1, "x", 1));
     }
 };
 
