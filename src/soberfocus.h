@@ -21,6 +21,7 @@ public:
     ~SoberFocusMonitor() override;
 
     static bool isSoberIdentifier(const QString &name);
+    static bool isSoberX11Window(const QString &resClass, const QString &resName);
 
     bool available() const { return m_available; }
     bool focused() const { return m_focused; }

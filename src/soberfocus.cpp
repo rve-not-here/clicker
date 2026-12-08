@@ -19,6 +19,10 @@ bool SoberFocusMonitor::isSoberIdentifier(const QString &name) {
     return name == QStringLiteral("org.vinegarhq.Sober");
 }
 
+bool SoberFocusMonitor::isSoberX11Window(const QString &resClass, const QString &resName) {
+    return isSoberIdentifier(resClass) || isSoberIdentifier(resName);
+}
+
 #ifdef HAVE_X11
 struct X11Focus {
     ~X11Focus() {
@@ -42,19 +46,13 @@ struct X11Focus {
 
         XClassHint hint {};
         if (XGetClassHint(display, window, &hint)) {
-            const bool match = SoberFocusMonitor::isSoberIdentifier(QString::fromLocal8Bit(hint.res_class ? hint.res_class : "")) ||
-                               SoberFocusMonitor::isSoberIdentifier(QString::fromLocal8Bit(hint.res_name ? hint.res_name : ""));
+            const bool match = SoberFocusMonitor::isSoberX11Window(
+                QString::fromLocal8Bit(hint.res_class ? hint.res_class : ""),
+                QString::fromLocal8Bit(hint.res_name ? hint.res_name : ""));
             if (hint.res_name)
                 XFree(hint.res_name);
             if (hint.res_class)
                 XFree(hint.res_class);
-            return match;
-        }
-
-        char *name = nullptr;
-        if (XFetchName(display, window, &name)) {
-            const bool match = SoberFocusMonitor::isSoberIdentifier(QString::fromLocal8Bit(name));
-            XFree(name);
             return match;
         }
         return false;

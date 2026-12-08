@@ -89,6 +89,15 @@ private slots:
         QVERIFY(!SoberFocusMonitor::isSoberIdentifier(QStringLiteral("org.vinegarhq.sober")));
     }
 
+    void soberX11MatchingUsesOnlyWindowClassHints()
+    {
+        QVERIFY(SoberFocusMonitor::isSoberX11Window(QStringLiteral("org.vinegarhq.Sober"), QString()));
+        QVERIFY(SoberFocusMonitor::isSoberX11Window(QString(), QStringLiteral("org.vinegarhq.Sober")));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QStringLiteral("NotSober"), QString()));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QString(), QStringLiteral("soberness")));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QString(), QString()));
+    }
+
     void localIpcUsesUserOnlyAccessAndDoesNotRemoveLiveServer()
     {
         QTemporaryDir dir;
