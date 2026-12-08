@@ -44,16 +44,33 @@ struct X11Focus {
         if (window == None || window == PointerRoot)
             return false;
 
-        XClassHint hint {};
-        if (XGetClassHint(display, window, &hint)) {
-            const bool match = SoberFocusMonitor::isSoberX11Window(
+        // The window manager may put focus on a child without WM_CLASS (or
+        // with a different one). Walk up toward the root, bounded, so the
+        // toplevel that owns the application is still checked.
+        for (int depth = 0; depth < 8 && window != None; ++depth) {
+            XClassHint hint {};
+            const bool hasHint = XGetClassHint(display, window, &hint);
+            const bool match = hasHint && SoberFocusMonitor::isSoberX11Window(
                 QString::fromLocal8Bit(hint.res_class ? hint.res_class : ""),
                 QString::fromLocal8Bit(hint.res_name ? hint.res_name : ""));
             if (hint.res_name)
                 XFree(hint.res_name);
             if (hint.res_class)
                 XFree(hint.res_class);
-            return match;
+            if (match)
+                return true;
+
+            Window rootReturn = None;
+            Window parent = None;
+            Window *children = nullptr;
+            unsigned int childCount = 0;
+            if (!XQueryTree(display, window, &rootReturn, &parent, &children, &childCount))
+                break;
+            if (children)
+                XFree(children);
+            if (parent == None || parent == rootReturn || parent == window)
+                break;
+            window = parent;
         }
         return false;
     }
@@ -146,8 +163,11 @@ void SoberFocusMonitor::readHyprland() {
 }
 
 void SoberFocusMonitor::refreshHyprland() {
+    const QString hyprctl = QStandardPaths::findExecutable(QStringLiteral("hyprctl"));
+    if (hyprctl.isEmpty())
+        return;
     QProcess process;
-    process.start(QStringLiteral("hyprctl"), {QStringLiteral("-j"), QStringLiteral("activewindow")});
+    process.start(hyprctl, {QStringLiteral("-j"), QStringLiteral("activewindow")});
     if (!process.waitForStarted(500))
         return;
     if (!process.waitForFinished(800)) {
