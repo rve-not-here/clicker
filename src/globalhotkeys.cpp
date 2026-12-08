@@ -50,7 +50,8 @@ struct X11Hotkeys {
         root = DefaultRootWindow(display);
         Bool supported = False;
         XkbSetDetectableAutoRepeat(display, True, &supported);
-        lastTrigger.start();
+        clock.start();
+        lastTrigger.clear();
         notifier = new QSocketNotifier(ConnectionNumber(display), QSocketNotifier::Read);
         QObject::connect(notifier, &QSocketNotifier::activated, notifier, [this] { process(); });
         return true;
@@ -121,6 +122,7 @@ struct X11Hotkeys {
         }
         XFlush(display);
         pressed.clear();
+        lastTrigger.clear();
     }
 
     bool grab(const QList<Hotkey::Key> &wanted, QString *error) {
@@ -166,12 +168,17 @@ struct X11Hotkeys {
             XEvent event;
             XNextEvent(display, &event);
             if (event.type == KeyPress) {
-                if (pressed.contains(event.xkey.keycode))
+                const int keycode = event.xkey.keycode;
+                if (pressed.contains(keycode))
                     continue;
-                pressed.insert(event.xkey.keycode);
-                // Also covers X servers that cannot report auto-repeat.
-                if (lastTrigger.elapsed() >= 220) {
-                    lastTrigger.restart();
+                pressed.insert(keycode);
+                // Also covers X servers that cannot report auto-repeat. Keep
+                // the debounce per key: a different shortcut pressed within
+                // the window must still fire.
+                const qint64 now = clock.elapsed();
+                const qint64 previous = lastTrigger.value(keycode, -1000000);
+                if (now - previous >= 220) {
+                    lastTrigger.insert(keycode, now);
                     emit owner->triggered();
                 }
             } else if (event.type == KeyRelease) {
@@ -185,7 +192,8 @@ struct X11Hotkeys {
     QSocketNotifier *notifier = nullptr;
     QList<Hotkey::Key> keys;
     QSet<int> pressed;
-    QElapsedTimer lastTrigger;
+    QHash<int, qint64> lastTrigger;
+    QElapsedTimer clock;
     GlobalHotkeys *owner = nullptr;
 };
 
