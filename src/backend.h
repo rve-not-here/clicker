@@ -239,7 +239,6 @@ private:
     bool m_keying = false;
     qint64 m_keyPresses = 0;
     bool m_autoKeyAvailable = false;
-    bool m_autoKeyOverride = false;
 
     QString m_error;
     QString m_feedback;

@@ -64,7 +64,6 @@ Backend::Backend(const Options &options, QObject *parent)
     if (options.soberFocus) {
         m_focusFlag = options.soberFocus;
         m_autoKeyAvailable = true;
-        m_autoKeyOverride = true;
     } else {
         m_focusMonitor = std::make_unique<SoberFocusMonitor>(this);
         m_focusFlag = &m_soberFocused;
@@ -669,10 +668,10 @@ void Backend::startAutoKey() {
     emit keyingChanged();
     emit runningChanged();
 
-    // Start pressing only when a real focus event confirms Sober, or when a
-    // test provides its own focus flag. This avoids a stale focus state
-    // sending a key to the wrong window at startup.
-    if (m_autoKeyOverride && soberFocused())
+    // The focus monitor can establish its initial state before Auto Key is
+    // started, before any active-window event arrives. The worker still reads
+    // the live focus flag on every iteration, so it cannot type out of focus.
+    if (soberFocused())
         beginAutoKeyLoop();
 }
 

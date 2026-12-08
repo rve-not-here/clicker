@@ -2,6 +2,7 @@
 // clicker — click the mouse for you, with a Hyprland hotkey and a small window.
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLocalServer>
@@ -14,6 +15,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QTextStream>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -21,6 +23,7 @@
 #include <unistd.h>
 
 #include "backend.h"
+#include "localipc.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -35,7 +38,12 @@ void requestQuit(int) {
 }
 
 QString serverName() {
-    return QStringLiteral("clicker-%1").arg(getuid());
+    QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtime.isEmpty())
+        runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtime.isEmpty())
+        return {};
+    return QDir(runtime).filePath(QStringLiteral("clicker-%1.sock").arg(getuid()));
 }
 
 // Hands one command to the running instance. Returns false when none is up.
@@ -169,11 +177,21 @@ int main(int argc, char *argv[]) {
     });
     signalTimer.start();
 
-    QLocalServer server;
-    QLocalServer::removeServer(serverName());
-    server.listen(serverName());
-    QObject::connect(&server, &QLocalServer::newConnection, &app, [&] {
-        while (QLocalSocket *socket = server.nextPendingConnection()) {
+    LocalIpcServer localServer(serverName());
+    QString listenError;
+    if (!localServer.listen(&listenError)) {
+        // A launch can race the earlier forwarding check while the first
+        // instance is still loading QML. Forward once the listener is live;
+        // if no listener can accept it, report the actual listen failure.
+        if (sendCommand(QStringLiteral("show")))
+            return 0;
+        QTextStream error(stderr);
+        error << "clicker: " << listenError << "\n";
+        return 1;
+    }
+    QLocalServer *server = localServer.server();
+    QObject::connect(server, &QLocalServer::newConnection, &app, [&] {
+        while (QLocalSocket *socket = server->nextPendingConnection()) {
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             QObject::connect(socket, &QLocalSocket::readyRead, socket, [&, socket] {
                 const QString command = QString::fromUtf8(socket->readAll()).trimmed();

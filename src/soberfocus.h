@@ -20,6 +20,8 @@ public:
     explicit SoberFocusMonitor(QObject *parent = nullptr);
     ~SoberFocusMonitor() override;
 
+    static bool isSoberIdentifier(const QString &name);
+
     bool available() const { return m_available; }
     bool focused() const { return m_focused; }
 
