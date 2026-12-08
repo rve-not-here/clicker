@@ -80,7 +80,7 @@ int main(int argc, char *argv[]) {
     }
     if (arguments.contains("--version")) {
         QTextStream out(stdout);
-        out << "clicker 1.2.1\n";
+        out << "clicker 1.2.2\n";
         return 0;
     }
 
@@ -118,7 +118,7 @@ int main(int argc, char *argv[]) {
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("clicker"));
-    app.setApplicationVersion(QStringLiteral("1.2.1"));
+    app.setApplicationVersion(QStringLiteral("1.2.2"));
     app.setDesktopFileName(QStringLiteral("clicker"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("clicker")));
 
