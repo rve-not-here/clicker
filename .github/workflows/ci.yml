@@ -71,7 +71,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Post automated review
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           CHECK_RESULT: ${{ needs.build_and_test.result }}
           WHITESPACE_RESULT: ${{ needs.whitespace.result }}
