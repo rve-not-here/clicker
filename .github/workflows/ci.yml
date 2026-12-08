@@ -1,0 +1,166 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build_and_test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:latest
+    steps:
+      # The Arch image has no git, and checkout runs before other setup.
+      - name: Install git
+        run: pacman -Syu --noconfirm --needed git
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: pacman -S --noconfirm --needed base-devel qt6-base qt6-declarative libx11
+
+      - name: Build
+        run: ./bin/build
+
+      - name: Test
+        run: ./bin/test
+
+      - name: Check whitespace
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ]; then
+            git diff --check "$base"...HEAD
+          elif git rev-parse HEAD^ >/dev/null 2>&1; then
+            git diff --check HEAD^ HEAD
+          fi
+
+  review:
+    name: Review pull request
+    if: always() && github.event_name == 'pull_request'
+    needs: build_and_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Post automated review
+        uses: actions/github-script@v7
+        env:
+          CHECK_RESULT: ${{ needs.build_and_test.result }}
+        with:
+          script: |
+            const marker = '<!-- clicker-ci-review -->';
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+
+            const passed = process.env.CHECK_RESULT === 'success';
+            const status = passed ? '✅ passed' : process.env.CHECK_RESULT === 'cancelled' ? '⏹ cancelled' : '❌ failed';
+
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number, per_page: 100,
+            });
+
+            const added = [];
+            for (const file of files) {
+              if (!file.patch)
+                continue;
+              for (const line of file.patch.split('\n')) {
+                if (line.startsWith('+') && !line.startsWith('+++'))
+                  added.push({ file: file.filename, text: line.slice(1) });
+              }
+            }
+
+            const notes = [];
+            const sensitive = [
+              'src/localipc', 'src/globalhotkeys', 'src/soberfocus',
+              'src/clickloop', 'src/autokeyloop', 'src/uinputwrite',
+              'pkgbuild/60-clicker.rules',
+            ];
+            const touchedSensitive = [...new Set(files
+              .map(file => file.filename)
+              .filter(name => sensitive.some(prefix => name.startsWith(prefix))))];
+            if (touchedSensitive.length > 0) {
+              notes.push(`Touches input, IPC, or focus code that needs careful review: ${touchedSensitive
+                .map(name => `\`${name}\``).join(', ')}.`);
+            }
+
+            const debugLines = added.filter(line => /\b(qDebug|std::cout|printf)\s*\(/.test(line.text));
+            if (debugLines.length > 0) {
+              notes.push(`Possible debug output added in ${[...new Set(debugLines.map(line => `\`${line.file}\``))].join(', ')}.`);
+            }
+
+            const todos = added.filter(line => /\b(TODO|FIXME|HACK)\b/.test(line.text));
+            if (todos.length > 0) {
+              notes.push(`${todos.length} new TODO/FIXME/HACK marker${todos.length === 1 ? '' : 's'} added.`);
+            }
+
+            const changedSource = files.some(file => file.filename.startsWith('src/'));
+            const changedTests = files.some(file => file.filename.startsWith('tests/'));
+            if (changedSource && !changedTests) {
+              notes.push('Source files changed without a test change. Confirm the existing tests still cover the behaviour.');
+            }
+
+            const generated = files.filter(file => /\.pkg\.tar\.|^build\//.test(file.filename));
+            if (generated.length > 0) {
+              notes.push(`Generated artifacts included: ${generated.map(file => `\`${file.filename}\``).join(', ')}.`);
+            }
+
+            if (files.some(file => file.filename === 'src/main.cpp' || file.filename === 'pkgbuild/PKGBUILD')) {
+              notes.push('The version is duplicated in `src/main.cpp` and `pkgbuild/PKGBUILD`; keep them in sync.');
+            }
+
+            const additions = files.reduce((total, file) => total + file.additions, 0);
+            if (files.length > 40 || additions > 1000) {
+              notes.push(`Large change (${files.length} files, ${additions} added lines). Consider splitting it for easier review.`);
+            }
+
+            const noteLines = notes.length > 0
+              ? notes.slice(0, 15).map(note => `- ${note}`).join('\n')
+              : '- No automated concerns found.';
+
+            const body = [
+              marker,
+              '## Automated review',
+              '',
+              `**Build and tests:** ${status}`,
+              '',
+              noteLines,
+              '',
+              `[View the workflow run](${runUrl})`,
+              '',
+              '<sub>Automated comment from the Clicker CI workflow. It does not replace a human review.</sub>',
+            ].join('\n');
+
+            try {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner, repo, pull_number, per_page: 100,
+              });
+              const previous = reviews.find(review =>
+                review.user?.login === 'github-actions[bot]' && review.body?.includes(marker));
+              if (previous) {
+                await github.rest.pulls.updateReview({
+                  owner, repo, pull_number, review_id: previous.id, body,
+                });
+              } else {
+                await github.rest.pulls.createReview({
+                  owner, repo, pull_number, event: 'COMMENT', body,
+                });
+              }
+            } catch (error) {
+              core.warning(`Could not publish the automated review: ${error.message}`);
+            }

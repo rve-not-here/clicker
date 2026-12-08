@@ -201,6 +201,14 @@ there is none.
   On X11 the window is a tool window, which most window managers keep floating.
   If the window is made shorter than its content, the page scrolls.
 
+## Continuous integration
+
+GitHub Actions builds the app and runs the unit tests on every pull request.
+A second job posts a single, updated review comment with the result and a few
+automated notes (sensitive paths, debug output, missing tests, generated
+artifacts). The workflow lives in `.github/workflows/ci.yml`; Dependabot keeps
+its actions current.
+
 ## Translations
 
 English, Danish, German, Spanish, French, Italian, Dutch, Brazilian Portuguese,
