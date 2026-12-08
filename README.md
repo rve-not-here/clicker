@@ -166,6 +166,7 @@ clicker            # open the window (or raise the running one)
 clicker --toggle   # start or stop the selected mode
 clicker --start    # start the selected mode
 clicker --stop     # stop the selected mode
+clicker --emergency-stop  # stop all automation and release virtual inputs
 clicker --show     # bring the window back, launching it if needed
 clicker --status   # print the running instance's state as JSON
 ```
