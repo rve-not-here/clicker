@@ -134,6 +134,20 @@ const int letterLinuxKeyCodes[26] = {
     KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z,
 };
 
+// Linux does not number the F-keys contiguously: F1-F10 are 59-68, F11 and
+// F12 are 87 and 88, and F13-F24 are 183-194.
+int functionLinuxKeyCode(int number) {
+    if (number >= 1 && number <= 10)
+        return KEY_F1 + number - 1;
+    if (number == 11)
+        return KEY_F11;
+    if (number == 12)
+        return KEY_F12;
+    if (number >= 13 && number <= 24)
+        return KEY_F13 + number - 13;
+    return 0;
+}
+
 const QHash<QString, int> &namedLinuxKeyCodes() {
     static const QHash<QString, int> codes = {
         {QStringLiteral("space"), KEY_SPACE},
@@ -188,8 +202,8 @@ int Hotkey::linuxKeyCode(const QString &name) {
     if (name.size() > 1 && name.at(0) == QLatin1Char('F')) {
         bool ok = false;
         const int number = name.mid(1).toInt(&ok);
-        if (ok && number >= 1 && number <= 24)
-            return KEY_F1 + number - 1;
+        if (ok)
+            return functionLinuxKeyCode(number);
     }
 
     return namedLinuxKeyCodes().value(name, 0);
@@ -199,11 +213,12 @@ QList<int> Hotkey::linuxKeyCodes() {
     QList<int> codes;
     for (int code : letterLinuxKeyCodes)
         codes.append(code);
+    // Linux numbers the digit keys 1..9 then 0 contiguously, so this range
+    // already ends on KEY_0.
     for (int i = 0; i < 10; ++i)
         codes.append(KEY_1 + i);
-    codes.append(KEY_0);
-    for (int i = 1; i <= 24; ++i)
-        codes.append(KEY_F1 + i - 1);
+    for (int number = 1; number <= 24; ++number)
+        codes.append(functionLinuxKeyCode(number));
     for (int code : namedLinuxKeyCodes())
         codes.append(code);
     return codes;

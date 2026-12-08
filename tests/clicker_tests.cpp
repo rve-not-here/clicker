@@ -241,9 +241,30 @@ private slots:
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("Z")), int(KEY_Z));
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("X")), int(KEY_X));
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F6")), int(KEY_F6));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F10")), int(KEY_F10));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F11")), int(KEY_F11));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F12")), int(KEY_F12));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F13")), int(KEY_F13));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F24")), int(KEY_F24));
+        QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("F25")), 0);
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("space")), int(KEY_SPACE));
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("Escape")), int(KEY_ESC));
         QCOMPARE(Hotkey::linuxKeyCode(QStringLiteral("not-a-key")), 0);
+    }
+
+    void linuxKeyCodesAreUnique()
+    {
+        const QList<int> codes = Hotkey::linuxKeyCodes();
+        QList<int> unique;
+        for (int code : codes) {
+            if (!unique.contains(code))
+                unique.append(code);
+        }
+        QCOMPARE(unique.size(), codes.size());
+        QVERIFY(codes.contains(int(KEY_0)));
+        QVERIFY(codes.contains(int(KEY_9)));
+        QVERIFY(codes.contains(int(KEY_F1)));
+        QVERIFY(codes.contains(int(KEY_F24)));
     }
 
     void bindCodeIsLua()
