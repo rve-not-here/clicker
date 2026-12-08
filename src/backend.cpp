@@ -783,6 +783,8 @@ void Backend::setFixedPosition(bool value) {
 }
 
 void Backend::setPosition(int x, int y) {
+    x = qBound(-100000, x, 100000);
+    y = qBound(-100000, y, 100000);
     if (x == m_settings.x && y == m_settings.y)
         return;
     m_settings.x = x;

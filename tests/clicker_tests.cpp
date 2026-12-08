@@ -16,13 +16,16 @@
 #include "hotkey.h"
 #include "localipc.h"
 #include "settings.h"
+#include "uinputwrite.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
+#include <thread>
 
 #include <linux/input-event-codes.h>
+#include <unistd.h>
 
 class FakeSink : public ClickSink {
 public:
@@ -1083,6 +1086,35 @@ private slots:
         QCOMPARE(again.positionY(), 80);
     }
 
+    void settingsClampStoredPositions()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"x": 99999999, "y": -99999999})");
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.x, 100000);
+        QCOMPARE(loaded.y, -100000);
+    }
+
+    void setPositionClampsToTheUiRange()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setPosition(99999999, -99999999);
+        QCOMPARE(backend.positionX(), 100000);
+        QCOMPARE(backend.positionY(), -100000);
+    }
+
     void clickingStopsWhenTheSinkFails()
     {
         QTemporaryDir dir;
@@ -1098,6 +1130,55 @@ private slots:
         backend.start();
         QTRY_VERIFY_WITH_TIMEOUT(!backend.clicking(), 2000);
         QVERIFY(!backend.error().isEmpty());
+    }
+
+    void uinputWritesReachTheDescriptor()
+    {
+        int descriptors[2] = {-1, -1};
+        QVERIFY(::pipe(descriptors) == 0);
+        const QByteArray payload = QByteArrayLiteral("press and release");
+
+        QVERIFY(writeUinputEvents(descriptors[1], payload.constData(), payload.size()));
+        ::close(descriptors[1]);
+        descriptors[1] = -1;
+
+        char buffer[64] = {};
+        const ssize_t count = ::read(descriptors[0], buffer, sizeof(buffer));
+        ::close(descriptors[0]);
+        QCOMPARE(static_cast<qint64>(count), static_cast<qint64>(payload.size()));
+        QCOMPARE(QByteArray(buffer, static_cast<int>(count)), payload);
+    }
+
+    void uinputWritesLargeBatchesCompletely()
+    {
+        int descriptors[2] = {-1, -1};
+        QVERIFY(::pipe(descriptors) == 0);
+        const QByteArray payload(1024 * 1024, 'x');
+
+        QByteArray received;
+        received.reserve(payload.size());
+        std::thread reader([&] {
+            char buffer[4096];
+            while (received.size() < payload.size()) {
+                const ssize_t count = ::read(descriptors[0], buffer, sizeof(buffer));
+                if (count <= 0)
+                    break;
+                received.append(buffer, static_cast<int>(count));
+            }
+        });
+
+        const bool result = writeUinputEvents(descriptors[1], payload.constData(), payload.size());
+        ::close(descriptors[1]);
+        reader.join();
+        ::close(descriptors[0]);
+
+        QVERIFY(result);
+        QCOMPARE(received, payload);
+    }
+
+    void uinputWritesFailOnABadDescriptor()
+    {
+        QVERIFY(!writeUinputEvents(-1, "x", 1));
     }
 };
 

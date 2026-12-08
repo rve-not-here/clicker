@@ -80,15 +80,13 @@ Settings Settings::fromJson(const QJsonObject &object) {
     settings.delay = qBound(0, object.value("delay").toInt(settings.delay), 60);
     settings.keyInterval = qBound(1, object.value("keyInterval").toInt(settings.keyInterval), 60000);
     settings.fixedPosition = object.value("fixedPosition").toBool(settings.fixedPosition);
-    settings.x = object.value("x").toInt(settings.x);
-    settings.y = object.value("y").toInt(settings.y);
+    settings.x = qBound(-100000, object.value("x").toInt(settings.x), 100000);
+    settings.y = qBound(-100000, object.value("y").toInt(settings.y), 100000);
 
     // Newer configs can restrict Auto Clicker to Sober. Anything unknown, and
     // every config written before this option existed, stays on "any".
     const QString target = object.value("clickTarget").toString(settings.clickTarget);
     settings.clickTarget = target == "sober" ? "sober" : "any";
-    settings.iconX = object.value("iconX").toInt(settings.iconX);
-    settings.iconY = object.value("iconY").toInt(settings.iconY);
 
     // Configs from older versions have one "hotkey" object. Newer ones have a
     // "hotkeys" array; an empty array means the user removed every binding.
@@ -153,8 +151,6 @@ QJsonObject Settings::toJson() const {
     object.insert("x", x);
     object.insert("y", y);
     object.insert("clickTarget", clickTarget);
-    object.insert("iconX", iconX);
-    object.insert("iconY", iconY);
     QJsonArray hotkeyArray;
     for (const Hotkey::Key &key : hotkeys) {
         QJsonObject hotkeyObject;

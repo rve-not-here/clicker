@@ -20,8 +20,6 @@ struct Settings {
     int x = 0;
     int y = 0;
     QString clickTarget = "any"; // "any" or "sober"
-    int iconX = -1; // last floating-icon position; -1 means not placed yet
-    int iconY = -1;
     QList<Hotkey::Key> hotkeys = {{0u, QStringLiteral("F9")}};
     QList<Hotkey::Key> autoKeys;
     int keyInterval = 200; // milliseconds between Auto Key presses

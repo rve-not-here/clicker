@@ -19,7 +19,8 @@ HEADERS += \
     src/settings.h \
     src/soberfocus.h \
     src/theme.h \
-    src/translator.h
+    src/translator.h \
+    src/uinputwrite.h
 
 SOURCES += \
     src/main.cpp \
@@ -32,6 +33,7 @@ SOURCES += \
     src/settings.cpp \
     src/soberfocus.cpp \
     src/theme.cpp \
-    src/translator.cpp
+    src/translator.cpp \
+    src/uinputwrite.cpp
 
 RESOURCES += src/resources.qrc

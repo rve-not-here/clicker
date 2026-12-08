@@ -1,5 +1,7 @@
 #include "clickloop.h"
 
+#include "uinputwrite.h"
+
 #include <QElapsedTimer>
 #include <QRandomGenerator>
 
@@ -102,7 +104,7 @@ bool UinputSink::emitClick(int key) {
 
     // One write keeps press and release together, so stopping mid-run can
     // never leave a button held down.
-    return ::write(m_fd, events, sizeof(events)) == static_cast<ssize_t>(sizeof(events));
+    return writeUinputEvents(m_fd, events, sizeof(events));
 }
 
 bool UinputSink::click(MouseButton button) {

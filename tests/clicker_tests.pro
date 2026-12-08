@@ -19,7 +19,8 @@ HEADERS += \
     ../src/hotkey.h \
     ../src/localipc.h \
     ../src/settings.h \
-    ../src/soberfocus.h
+    ../src/soberfocus.h \
+    ../src/uinputwrite.h
 
 SOURCES += \
     clicker_tests.cpp \
@@ -30,4 +31,5 @@ SOURCES += \
     ../src/hotkey.cpp \
     ../src/localipc.cpp \
     ../src/settings.cpp \
-    ../src/soberfocus.cpp
+    ../src/soberfocus.cpp \
+    ../src/uinputwrite.cpp
