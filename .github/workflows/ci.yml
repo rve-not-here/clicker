@@ -38,20 +38,32 @@ jobs:
       - name: Test
         run: ./bin/test
 
-      - name: Check whitespace
+  # Kept on the host runner: run steps inside a container job cannot see the
+  # checkout's .git directory, so git-based checks there fail.
+  whitespace:
+    name: Check whitespace
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check changed whitespace
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          workspace="${GITHUB_WORKSPACE:-$PWD}"
           if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ]; then
-            git -C "$workspace" diff --check "$base"...HEAD
-          elif git -C "$workspace" rev-parse HEAD^ >/dev/null 2>&1; then
-            git -C "$workspace" diff --check HEAD^ HEAD
+            git diff --check "$base"...HEAD
+          elif git rev-parse HEAD^ >/dev/null 2>&1; then
+            git diff --check HEAD^ HEAD
           fi
 
   review:
     name: Review pull request
     if: always() && github.event_name == 'pull_request'
-    needs: build_and_test
+    needs: [build_and_test, whitespace]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,6 +74,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           CHECK_RESULT: ${{ needs.build_and_test.result }}
+          WHITESPACE_RESULT: ${{ needs.whitespace.result }}
         with:
           script: |
             const marker = '<!-- clicker-ci-review -->';
@@ -69,8 +82,9 @@ jobs:
             const pull_number = context.payload.pull_request.number;
             const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
 
-            const passed = process.env.CHECK_RESULT === 'success';
-            const status = passed ? '✅ passed' : process.env.CHECK_RESULT === 'cancelled' ? '⏹ cancelled' : '❌ failed';
+            const results = [process.env.CHECK_RESULT, process.env.WHITESPACE_RESULT];
+            const passed = results.every(result => result === 'success');
+            const status = passed ? '✅ passed' : results.includes('cancelled') ? '⏹ cancelled' : '❌ failed';
 
             const files = await github.paginate(github.rest.pulls.listFiles, {
               owner, repo, pull_number, per_page: 100,
