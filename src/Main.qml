@@ -705,6 +705,15 @@ ApplicationWindow {
                         currentIndex: backend.clickTarget === "sober" ? 1 : 0
                         onActivated: backend.setClickTarget(index === 1 ? "sober" : "any")
                     }
+                    Label {
+                        Layout.columnSpan: 2
+                        Layout.fillWidth: true
+                        visible: backend.clickTarget === "sober" && !backend.autoKeyAvailable
+                        text: qsTr("Sober-only clicking is paused because focus detection is unavailable.")
+                        color: "#d9b45a"
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
 
