@@ -794,6 +794,10 @@ void Backend::setPosition(int x, int y) {
 void Backend::setClickTarget(const QString &target) {
     const QString normalized = target == QStringLiteral("sober") ? QStringLiteral("sober")
                                                                   : QStringLiteral("any");
+    if (normalized == QStringLiteral("sober") && !m_autoKeyAvailable) {
+        setError(tr("Sober-only clicking needs Hyprland or X11 focus detection."));
+        return;
+    }
     if (normalized == m_settings.clickTarget)
         return;
     m_settings.clickTarget = normalized;

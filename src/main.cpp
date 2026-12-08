@@ -46,26 +46,9 @@ QString serverName() {
     return QDir(runtime).filePath(QStringLiteral("clicker-%1.sock").arg(getuid()));
 }
 
-// Hands one command to the running instance. Returns false when none is up.
-// A reply is only expected from --status.
-bool sendCommand(const QString &command, QByteArray *reply = nullptr) {
-    QLocalSocket socket;
-    socket.connectToServer(serverName());
-    if (!socket.waitForConnected(400))
-        return false;
-    socket.write(command.toUtf8());
-    socket.write("\n");
-    socket.flush();
-    if (reply) {
-        if (socket.waitForReadyRead(800))
-            *reply = socket.readAll();
-    } else {
-        socket.waitForBytesWritten(400);
-    }
-    socket.disconnectFromServer();
-    if (socket.state() != QLocalSocket::UnconnectedState)
-        socket.waitForDisconnected(200);
-    return true;
+// Hands one command to the running instance and requires its acknowledgement.
+bool sendCommand(const QString &command, QByteArray *reply = nullptr, QString *error = nullptr) {
+    return LocalIpcClient::sendCommand(serverName(), command, reply, error);
 }
 
 void printUsage() {
@@ -105,8 +88,10 @@ int main(int argc, char *argv[]) {
         QCoreApplication app(argc, argv);
         app.setApplicationName(QStringLiteral("clicker"));
         QByteArray reply;
+        QString error;
         QTextStream out(stdout);
-        if (!sendCommand(QStringLiteral("status"), &reply)) {
+        if (!sendCommand(QStringLiteral("status"), &reply, &error)) {
+            QTextStream(stderr) << "clicker: " << error << "\n";
             out << "{\"running\":false}\n";
             return 1;
         }
@@ -122,9 +107,10 @@ int main(int argc, char *argv[]) {
             continue;
         QCoreApplication app(argc, argv);
         app.setApplicationName(QStringLiteral("clicker"));
-        if (!sendCommand(command.mid(2))) {
-            QTextStream error(stderr);
-            error << "clicker: no running instance (start the window first)\n";
+        QString error;
+        if (!sendCommand(command.mid(2), nullptr, &error)) {
+            QTextStream errorOut(stderr);
+            errorOut << "clicker: " << error << "\n";
             return 1;
         }
         return 0;
@@ -195,6 +181,7 @@ int main(int argc, char *argv[]) {
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
             QObject::connect(socket, &QLocalSocket::readyRead, socket, [&, socket] {
                 const QString command = QString::fromUtf8(socket->readAll()).trimmed();
+                bool handled = true;
                 if (command == QStringLiteral("toggle")) {
                     backend.toggle();
                 } else if (command == QStringLiteral("start")) {
@@ -246,7 +233,13 @@ int main(int argc, char *argv[]) {
                     socket->write(QJsonDocument(status).toJson(QJsonDocument::Compact));
                     socket->write("\n");
                     socket->flush();
+                    socket->disconnectFromServer();
+                    return;
+                } else {
+                    handled = false;
                 }
+                socket->write(handled ? "ok\n" : "error\n");
+                socket->flush();
                 socket->disconnectFromServer();
             });
         }

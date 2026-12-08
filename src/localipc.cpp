@@ -3,6 +3,8 @@
 #include <QFileInfo>
 #include <QLockFile>
 #include <QLocalSocket>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 LocalIpcServer::LocalIpcServer(const QString &name) : m_name(name) {}
 
@@ -76,4 +78,50 @@ bool LocalIpcServer::listen(QString *error) {
         *error = QStringLiteral("Could not listen on %1: %2 (initial error: %3)")
                      .arg(m_name, m_server.errorString(), firstError);
     return false;
+}
+
+bool LocalIpcClient::sendCommand(const QString &name, const QString &command,
+                                 QByteArray *reply, QString *error) {
+    auto fail = [error](const QString &message) {
+        if (error)
+            *error = message;
+        return false;
+    };
+    if (name.isEmpty())
+        return fail(QStringLiteral("The Clicker runtime socket path is unavailable"));
+
+    QLocalSocket socket;
+    socket.connectToServer(name);
+    if (!socket.waitForConnected(400))
+        return fail(socket.errorString());
+
+    const QByteArray payload = command.toUtf8() + '\n';
+    if (socket.write(payload) != payload.size() || !socket.waitForBytesWritten(400))
+        return fail(socket.errorString());
+
+    QByteArray response;
+    while (!response.contains('\n')) {
+        if (!socket.waitForReadyRead(800))
+            return fail(QStringLiteral("The Clicker instance did not acknowledge the command"));
+        response += socket.readAll();
+    }
+    response = response.left(response.indexOf('\n')).trimmed();
+    if (response.isEmpty())
+        return fail(QStringLiteral("The Clicker instance returned an empty response"));
+    if (command == QStringLiteral("status")) {
+        if (!validStatusReply(response))
+            return fail(QStringLiteral("The Clicker instance returned invalid status JSON"));
+    } else if (response != QByteArrayLiteral("ok")) {
+        return fail(QStringLiteral("The Clicker instance rejected the command"));
+    }
+    if (reply)
+        *reply = response;
+    return true;
+}
+
+bool LocalIpcClient::validStatusReply(const QByteArray &reply) {
+    QJsonParseError parseError;
+    const QJsonDocument document = QJsonDocument::fromJson(reply, &parseError);
+    return parseError.error == QJsonParseError::NoError && document.isObject() &&
+           document.object().value(QStringLiteral("running")).toBool();
 }

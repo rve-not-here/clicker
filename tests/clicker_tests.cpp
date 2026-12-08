@@ -1,4 +1,5 @@
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -6,6 +7,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QTemporaryDir>
+#include <QThread>
 #include <QtTest>
 
 #include "autokeyloop.h"
@@ -16,6 +18,9 @@
 #include "settings.h"
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 
 #include <linux/input-event-codes.h>
 
@@ -134,6 +139,84 @@ private slots:
         QVERIFY2(server.listen(&error), qPrintable(error));
         QVERIFY(server.isListening());
         QCOMPARE(server.socketOptions(), QLocalServer::UserAccessOption);
+    }
+
+    void localIpcClientRequiresAcknowledgementAndValidStatus()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString name = dir.filePath(QStringLiteral("client.sock"));
+        std::mutex mutex;
+        std::condition_variable ready;
+        bool listening = false;
+        bool listenSucceeded = false;
+        QThread *serverThread = QThread::create([&] {
+            QLocalServer server;
+            listenSucceeded = server.listen(name);
+            QEventLoop loop;
+            if (listenSucceeded) {
+                QObject::connect(&server, &QLocalServer::newConnection, &server, [&] {
+                    QLocalSocket *peer = server.nextPendingConnection();
+                    QObject::connect(peer, &QLocalSocket::readyRead, peer, [peer] {
+                        peer->readAll();
+                        peer->write("ok\n");
+                        peer->flush();
+                        peer->disconnectFromServer();
+                    });
+                    QObject::connect(peer, &QLocalSocket::disconnected, &loop, &QEventLoop::quit);
+                });
+            }
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                listening = true;
+            }
+            ready.notify_one();
+            if (listenSucceeded)
+                loop.exec();
+        });
+        serverThread->start();
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            ready.wait_for(lock, std::chrono::seconds(2), [&] { return listening; });
+        }
+        QString error;
+        const bool sent = listenSucceeded &&
+                          LocalIpcClient::sendCommand(name, QStringLiteral("show"), nullptr, &error);
+        serverThread->quit();
+        serverThread->wait();
+        delete serverThread;
+        QVERIFY2(sent, qPrintable(error));
+
+        QVERIFY(LocalIpcClient::validStatusReply(QByteArrayLiteral("{\"running\":true}\n")));
+        QVERIFY(!LocalIpcClient::validStatusReply(QByteArrayLiteral("not json\n")));
+        QVERIFY(!LocalIpcClient::validStatusReply(QByteArrayLiteral("{}\n")));
+    }
+
+    void soberTargetIsRejectedWithoutProductionFocusMonitor()
+    {
+        struct RestoreEnvironment {
+            QByteArray signature = qgetenv("HYPRLAND_INSTANCE_SIGNATURE");
+            bool hadSignature = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+            ~RestoreEnvironment() {
+                if (hadSignature)
+                    qputenv("HYPRLAND_INSTANCE_SIGNATURE", signature);
+                else
+                    qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");
+            }
+        } restore;
+        qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath(QStringLiteral("config.json"));
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        if (backend.autoKeyAvailable())
+            QSKIP("This test requires focus detection to be unavailable");
+        backend.setClickTarget(QStringLiteral("sober"));
+        QCOMPARE(backend.clickTarget(), QStringLiteral("any"));
+        QVERIFY(!backend.error().isEmpty());
     }
 
     void autoKeyStartsFromProductionFocusMonitorInitialState()

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QLocalServer>
+#include <QByteArray>
 #include <QString>
 
 // Owns the per-user local control endpoint and safely recovers stale sockets.
@@ -16,4 +17,13 @@ public:
 private:
     QString m_name;
     QLocalServer m_server;
+};
+
+// Sends one newline-delimited command and requires an acknowledgement from
+// the listening instance. Status replies are validated by the caller.
+class LocalIpcClient {
+public:
+    static bool sendCommand(const QString &name, const QString &command,
+                            QByteArray *reply = nullptr, QString *error = nullptr);
+    static bool validStatusReply(const QByteArray &reply);
 };
