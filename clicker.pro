@@ -15,6 +15,7 @@ HEADERS += \
     src/clickloop.h \
     src/globalhotkeys.h \
     src/hotkey.h \
+    src/localipc.h \
     src/settings.h \
     src/soberfocus.h \
     src/theme.h \
@@ -27,6 +28,7 @@ SOURCES += \
     src/clickloop.cpp \
     src/globalhotkeys.cpp \
     src/hotkey.cpp \
+    src/localipc.cpp \
     src/settings.cpp \
     src/soberfocus.cpp \
     src/theme.cpp \

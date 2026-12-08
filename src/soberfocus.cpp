@@ -12,13 +12,16 @@
 #include <X11/Xutil.h>
 #endif
 
-namespace {
-
-bool isSoberClass(const QString &name) {
-    return name.contains(QStringLiteral("sober"), Qt::CaseInsensitive);
+bool SoberFocusMonitor::isSoberIdentifier(const QString &name) {
+    // README.md documents this Hyprland app_id for Sober's native Wayland
+    // window. Keep the same exact allowlist for X11 class/name fields rather
+    // than accepting unverified aliases or window-title lookalikes.
+    return name == QStringLiteral("org.vinegarhq.Sober");
 }
 
-} // namespace
+bool SoberFocusMonitor::isSoberX11Window(const QString &resClass, const QString &resName) {
+    return isSoberIdentifier(resClass) || isSoberIdentifier(resName);
+}
 
 #ifdef HAVE_X11
 struct X11Focus {
@@ -43,19 +46,13 @@ struct X11Focus {
 
         XClassHint hint {};
         if (XGetClassHint(display, window, &hint)) {
-            const bool match = isSoberClass(QString::fromLocal8Bit(hint.res_class ? hint.res_class : "")) ||
-                               isSoberClass(QString::fromLocal8Bit(hint.res_name ? hint.res_name : ""));
+            const bool match = SoberFocusMonitor::isSoberX11Window(
+                QString::fromLocal8Bit(hint.res_class ? hint.res_class : ""),
+                QString::fromLocal8Bit(hint.res_name ? hint.res_name : ""));
             if (hint.res_name)
                 XFree(hint.res_name);
             if (hint.res_class)
                 XFree(hint.res_class);
-            return match;
-        }
-
-        char *name = nullptr;
-        if (XFetchName(display, window, &name)) {
-            const bool match = isSoberClass(QString::fromLocal8Bit(name));
-            XFree(name);
             return match;
         }
         return false;
@@ -143,7 +140,7 @@ void SoberFocusMonitor::readHyprland() {
         static const QByteArray prefix("activewindow>>");
         if (line.startsWith(prefix)) {
             const QByteArray className = line.mid(prefix.size()).split(',').value(0);
-            setFocused(isSoberClass(QString::fromUtf8(className)));
+            setFocused(isSoberIdentifier(QString::fromUtf8(className)));
         }
     }
 }
@@ -159,7 +156,7 @@ void SoberFocusMonitor::refreshHyprland() {
         return;
     }
     const QJsonObject object = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
-    setFocused(isSoberClass(object.value(QStringLiteral("class")).toString()));
+    setFocused(isSoberIdentifier(object.value(QStringLiteral("class")).toString()));
 }
 
 bool SoberFocusMonitor::setupX11() {

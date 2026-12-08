@@ -3,6 +3,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QLocalServer>
+#include <QLocalSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -10,6 +12,7 @@
 #include "backend.h"
 #include "clickloop.h"
 #include "hotkey.h"
+#include "localipc.h"
 #include "settings.h"
 
 #include <atomic>
@@ -76,6 +79,135 @@ private slots:
         QCOMPARE(key.mods, 0u);
         QCOMPARE(key.key, QStringLiteral("C"));
         QCOMPARE(Hotkey::label(key), QStringLiteral("C"));
+    }
+
+    void soberIdentifiersUseExactAllowlist()
+    {
+        QVERIFY(SoberFocusMonitor::isSoberIdentifier(QStringLiteral("org.vinegarhq.Sober")));
+        QVERIFY(!SoberFocusMonitor::isSoberIdentifier(QStringLiteral("NotSober")));
+        QVERIFY(!SoberFocusMonitor::isSoberIdentifier(QStringLiteral("soberness")));
+        QVERIFY(!SoberFocusMonitor::isSoberIdentifier(QStringLiteral("org.vinegarhq.sober")));
+    }
+
+    void soberX11MatchingUsesOnlyWindowClassHints()
+    {
+        QVERIFY(SoberFocusMonitor::isSoberX11Window(QStringLiteral("org.vinegarhq.Sober"), QString()));
+        QVERIFY(SoberFocusMonitor::isSoberX11Window(QString(), QStringLiteral("org.vinegarhq.Sober")));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QStringLiteral("NotSober"), QString()));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QString(), QStringLiteral("soberness")));
+        QVERIFY(!SoberFocusMonitor::isSoberX11Window(QString(), QString()));
+    }
+
+    void localIpcUsesUserOnlyAccessAndDoesNotRemoveLiveServer()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString name = dir.filePath(QStringLiteral("clicker.sock"));
+        QLocalServer owner;
+        owner.setSocketOptions(QLocalServer::UserAccessOption);
+        QVERIFY(owner.listen(name));
+
+        LocalIpcServer second(name);
+        QString error;
+        QVERIFY(!second.listen(&error));
+        QVERIFY(!error.isEmpty());
+        QCOMPARE(second.socketOptions(), QLocalServer::UserAccessOption);
+
+        QLocalSocket probe;
+        probe.connectToServer(name);
+        QVERIFY(probe.waitForConnected(500));
+        QTRY_VERIFY_WITH_TIMEOUT(owner.hasPendingConnections(), 500);
+    }
+
+    void localIpcRemovesOnlyStaleSocketAndListens()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString name = dir.filePath(QStringLiteral("stale.sock"));
+        QFile stale(name);
+        QVERIFY(stale.open(QIODevice::WriteOnly));
+        stale.write("stale");
+        stale.close();
+
+        LocalIpcServer server(name);
+        QString error;
+        QVERIFY2(server.listen(&error), qPrintable(error));
+        QVERIFY(server.isListening());
+        QCOMPARE(server.socketOptions(), QLocalServer::UserAccessOption);
+    }
+
+    void autoKeyStartsFromProductionFocusMonitorInitialState()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString runtime = dir.filePath(QStringLiteral("runtime"));
+        const QString hyprDir = runtime + QStringLiteral("/hypr/clicker-test");
+        const QString binDir = dir.filePath(QStringLiteral("bin"));
+        QVERIFY(QDir().mkpath(hyprDir));
+        QVERIFY(QDir().mkpath(binDir));
+
+        QLocalServer focusEvents;
+        const QString eventSocket = hyprDir + QStringLiteral("/.socket2.sock");
+        QVERIFY(focusEvents.listen(eventSocket));
+
+        QFile hyprctl(binDir + QStringLiteral("/hyprctl"));
+        QVERIFY(hyprctl.open(QIODevice::WriteOnly));
+        hyprctl.write("#!/bin/sh\nprintf '%s\\n' '{\"class\":\"org.vinegarhq.Sober\"}'\n");
+        hyprctl.close();
+        QVERIFY(hyprctl.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner));
+
+        struct RestoreEnvironment {
+            QByteArray path = qgetenv("PATH");
+            QByteArray runtime = qgetenv("XDG_RUNTIME_DIR");
+            QByteArray signature = qgetenv("HYPRLAND_INSTANCE_SIGNATURE");
+            bool hadRuntime = qEnvironmentVariableIsSet("XDG_RUNTIME_DIR");
+            bool hadSignature = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+            ~RestoreEnvironment() {
+                qputenv("PATH", path);
+                if (hadRuntime)
+                    qputenv("XDG_RUNTIME_DIR", runtime);
+                else
+                    qunsetenv("XDG_RUNTIME_DIR");
+                if (hadSignature)
+                    qputenv("HYPRLAND_INSTANCE_SIGNATURE", signature);
+                else
+                    qunsetenv("HYPRLAND_INSTANCE_SIGNATURE");
+            }
+        } restore;
+        qputenv("PATH", (binDir.toLocal8Bit() + ":" + restore.path));
+        qputenv("XDG_RUNTIME_DIR", runtime.toLocal8Bit());
+        qputenv("HYPRLAND_INSTANCE_SIGNATURE", "clicker-test");
+
+        FakeSink clickSink;
+        FakeKeySink keySink;
+        Backend::Options options;
+        options.configPath = dir.filePath(QStringLiteral("config.json"));
+        options.sink = &clickSink;
+        options.keySink = &keySink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+        backend.setMode(QStringLiteral("key"));
+        QCOMPARE(backend.addAutoKey(), 0);
+        QVERIFY(backend.setAutoKey(0, Qt::Key_Z));
+        backend.setKeyInterval(5);
+        QVERIFY(backend.autoKeyAvailable());
+        QVERIFY(backend.soberFocused());
+        backend.start();
+        QVERIFY(backend.keying());
+        QTRY_VERIFY_WITH_TIMEOUT(keySink.presses > 0, 1000);
+
+        QTRY_VERIFY_WITH_TIMEOUT(focusEvents.hasPendingConnections(), 1000);
+        QLocalSocket *eventClient = focusEvents.nextPendingConnection();
+        QVERIFY(eventClient);
+        eventClient->write("activewindow>>org.vinegarhq.Other,Other\n");
+        eventClient->flush();
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.soberFocused(), 1000);
+        const int stoppedAt = keySink.presses;
+        QTest::qWait(40);
+        QCOMPARE(keySink.presses, stoppedAt);
+        delete eventClient;
+
+        backend.stop();
     }
 
     void shortcutFromNamedKeys()
