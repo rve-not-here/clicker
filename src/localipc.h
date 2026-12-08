@@ -27,3 +27,7 @@ public:
                             QByteArray *reply = nullptr, QString *error = nullptr);
     static bool validStatusReply(const QByteArray &reply);
 };
+
+// Appends a stream chunk and extracts one complete newline-terminated
+// command. Returns false until a full frame is available.
+bool takeIpcCommand(QByteArray &buffer, const QByteArray &chunk, QString *command);

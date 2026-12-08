@@ -125,3 +125,14 @@ bool LocalIpcClient::validStatusReply(const QByteArray &reply) {
     return parseError.error == QJsonParseError::NoError && document.isObject() &&
            document.object().value(QStringLiteral("running")).toBool();
 }
+
+bool takeIpcCommand(QByteArray &buffer, const QByteArray &chunk, QString *command) {
+    buffer += chunk;
+    const qsizetype newline = buffer.indexOf('\n');
+    if (newline < 0)
+        return false;
+    if (command)
+        *command = QString::fromUtf8(buffer.left(newline)).trimmed();
+    buffer.clear();
+    return true;
+}

@@ -192,6 +192,16 @@ private slots:
         QVERIFY(!LocalIpcClient::validStatusReply(QByteArrayLiteral("{}\n")));
     }
 
+    void localIpcCommandWaitsForCompleteLine()
+    {
+        QByteArray buffer;
+        QString command;
+        QVERIFY(!takeIpcCommand(buffer, QByteArrayLiteral("emer"), &command));
+        QCOMPARE(command, QString());
+        QVERIFY(takeIpcCommand(buffer, QByteArrayLiteral("gency-stop\n"), &command));
+        QCOMPARE(command, QStringLiteral("emergency-stop"));
+    }
+
     void soberTargetIsRejectedWithoutProductionFocusMonitor()
     {
         struct RestoreEnvironment {

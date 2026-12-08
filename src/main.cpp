@@ -179,8 +179,11 @@ int main(int argc, char *argv[]) {
     QObject::connect(server, &QLocalServer::newConnection, &app, [&] {
         while (QLocalSocket *socket = server->nextPendingConnection()) {
             QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
-            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&, socket] {
-                const QString command = QString::fromUtf8(socket->readAll()).trimmed();
+            QByteArray commandBuffer;
+            QObject::connect(socket, &QLocalSocket::readyRead, socket, [&, socket, commandBuffer]() mutable {
+                QString command;
+                if (!takeIpcCommand(commandBuffer, socket->readAll(), &command))
+                    return;
                 bool handled = true;
                 if (command == QStringLiteral("toggle")) {
                     backend.toggle();
