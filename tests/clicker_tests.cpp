@@ -972,6 +972,35 @@ private slots:
         QCOMPARE(again.positionY(), 80);
     }
 
+    void settingsClampStoredPositions()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(R"({"x": 99999999, "y": -99999999})");
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.x, 100000);
+        QCOMPARE(loaded.y, -100000);
+    }
+
+    void setPositionClampsToTheUiRange()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setPosition(99999999, -99999999);
+        QCOMPARE(backend.positionX(), 100000);
+        QCOMPARE(backend.positionY(), -100000);
+    }
+
     void clickingStopsWhenTheSinkFails()
     {
         QTemporaryDir dir;
