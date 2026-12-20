@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
 
       - name: Install build dependencies
-        run: pacman -S --noconfirm --needed base-devel qt6-base qt6-declarative libx11
+        run: pacman -S --noconfirm --needed base-devel qt6-base qt6-declarative qt6-multimedia libx11
 
       - name: Build
         run: ./bin/build

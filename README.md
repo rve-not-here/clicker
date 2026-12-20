@@ -1,18 +1,25 @@
 # Clicker
 
-A small Linux automation tool with two independent modes. **Auto Clicker**
-clicks the real mouse, and **Auto Key** presses configured keys for you. Both
+A small Linux automation tool with three independent modes. **Auto Clicker**
+clicks the real mouse, **Auto Key** presses configured keys for you, and
+**Sequence** runs a list of click/key/wait steps as a small macro. All of them
 use `/dev/uinput`, so they work in any application. Auto Clicker can register
 global single-key shortcuts with Hyprland on Wayland or XGrabKey on X11; Auto
 Key only types while Sober/Roblox is focused.
 
 ## Features
 
-- Two exclusive modes: **Auto Clicker** and **Auto Key**. Only one can run.
+- Three exclusive modes: **Auto Clicker**, **Auto Key**, and **Sequence**.
+  Only one can run at a time.
 - Auto Clicker: interval, random jitter, mouse button, double click, limit,
   countdown delay, and fixed position.
 - Auto Key: up to three single keys and a press interval. It presses one key
   per interval, in order, only while Sober/Roblox is focused.
+- Sequence: up to 50 steps (click with an optional position, key press, or
+  wait), run in order and repeated a set number of times (0 = forever). The
+  click limit also applies. Position moves need Hyprland.
+- Optional sound and/or desktop notification when automation starts or stops,
+  so the Start/Stop shortcut confirms itself from any app.
 - Up to three bindable single-key global shortcuts for Auto Clicker. Each key
   is grabbed globally, so it takes over that key while Clicker is running.
 - A separate **Start/Stop** global shortcut (F11 by default) toggles the
@@ -32,6 +39,10 @@ cd pkgbuild
 makepkg -si
 ```
 
+A release package is also attached to each
+[GitHub release](https://github.com/rve-not-here/clicker/releases), and an
+AUR package recipe lives in `aur/`.
+
 Or from a checkout, without installing:
 
 ```sh
@@ -39,8 +50,8 @@ Or from a checkout, without installing:
 ./build/clicker
 ```
 
-Build dependencies: Qt 6 (Base, Declarative, Quick Controls 2) and a C++
-compiler. The libX11 development files are optional; when present, Clicker
+Build dependencies: Qt 6 (Base, Declarative, Quick Controls 2, Multimedia)
+and a C++ compiler. The libX11 development files are optional; when present, Clicker
 enables X11 global shortcuts. `./bin/test` builds and runs the unit tests
 offscreen.
 
@@ -133,6 +144,15 @@ to any other window, key presses stop immediately and the status changes to
 **Waiting for Sober**. The custom Auto Clicker shortcuts are paused in Auto Key
 mode; the separate Start/Stop and Emergency Stop shortcuts remain available.
 Auto Key never grabs mouse buttons or performs invasive input monitoring.
+
+#### Sequence
+
+Select **Sequence**, then use **+** to add steps. Each step is a click (with a
+mouse button and an optional position), a key press, or a wait in
+milliseconds; steps can be reordered with the up/down arrows. **Repeat** sets
+how many times the whole sequence runs (0 = forever, until stopped or bound
+by the click limit). Moving the cursor for a positioned click needs Hyprland;
+on other sessions the click lands wherever the cursor already is.
 
 Fixed position moves the pointer to the saved spot before clicking and keeps it
 there while clicking runs. Use the crosshair button next to **Position** (hover
