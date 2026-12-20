@@ -1,4 +1,5 @@
 {
   "%n clicks": { "one": "%n click", "other": "%n clicks" },
+  "%n steps run": { "one": "%n step run", "other": "%n steps run" },
   "%n key presses": { "one": "%n key press", "other": "%n key presses" }
 }

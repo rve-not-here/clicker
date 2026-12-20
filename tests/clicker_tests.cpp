@@ -763,6 +763,57 @@ private slots:
         QCOMPARE(loaded.autoKeys[1].key, QStringLiteral("F6"));
     }
 
+    void settingsSequenceRoundTrip()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+
+        Settings settings;
+        SequenceStep click;
+        click.type = QStringLiteral("click");
+        click.button = QStringLiteral("right");
+        click.x = 120;
+        click.y = -45;
+        click.hasPosition = true;
+        SequenceStep key;
+        key.type = QStringLiteral("key");
+        key.key = QStringLiteral("A");
+        SequenceStep wait;
+        wait.type = QStringLiteral("wait");
+        wait.waitMs = 250;
+        settings.sequence = {click, key, wait};
+        settings.sequenceRepeat = 3;
+        settings.feedbackSound = true;
+        settings.feedbackNotify = true;
+        QString error;
+        QVERIFY2(settings.save(path, &error), qPrintable(error));
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.sequence.size(), 3);
+        QCOMPARE(loaded.sequence[0].type, QStringLiteral("click"));
+        QCOMPARE(loaded.sequence[0].button, QStringLiteral("right"));
+        QCOMPARE(loaded.sequence[0].x, 120);
+        QCOMPARE(loaded.sequence[0].y, -45);
+        QVERIFY(loaded.sequence[0].hasPosition);
+        QCOMPARE(loaded.sequence[1].type, QStringLiteral("key"));
+        QCOMPARE(loaded.sequence[1].key, QStringLiteral("A"));
+        QCOMPARE(loaded.sequence[2].type, QStringLiteral("wait"));
+        QCOMPARE(loaded.sequence[2].waitMs, 250);
+        QCOMPARE(loaded.sequenceRepeat, 3);
+        QVERIFY(loaded.feedbackSound);
+        QVERIFY(loaded.feedbackNotify);
+
+        // Out-of-range values in a stored step are clamped on load.
+        const Settings clamped = Settings::fromJson(QJsonObject{
+            {QStringLiteral("sequence"),
+             QJsonArray{QJsonObject{{QStringLiteral("type"), QStringLiteral("wait")},
+                                    {QStringLiteral("waitMs"), 999999},
+                                    {QStringLiteral("x"), 99999999}}}}});
+        QCOMPARE(clamped.sequence.size(), 1);
+        QCOMPARE(clamped.sequence[0].waitMs, 60000);
+        QCOMPARE(clamped.sequence[0].x, 100000);
+    }
+
     void autoKeyLoopOnlyPressesWhileFocused()
     {
         FakeKeySink sink;
@@ -1220,6 +1271,121 @@ private slots:
         backend.start();
         QTRY_VERIFY_WITH_TIMEOUT(!backend.clicking(), 2000);
         QVERIFY(!backend.error().isEmpty());
+    }
+
+    void backendSequenceRunsStepsInOrder()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        FakeKeySink keySink;
+        std::atomic<bool> focus {false};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.keySink = &keySink;
+        options.soberFocus = &focus;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setMode(QStringLiteral("sequence"));
+        QCOMPARE(backend.addSequenceStep(), 0);
+        backend.setSequenceStepButton(0, QStringLiteral("right"));
+        QCOMPARE(backend.addSequenceStep(), 1);
+        backend.setSequenceStepType(1, QStringLiteral("key"));
+        QVERIFY(backend.setSequenceStepKey(1, Qt::Key_A));
+        QCOMPARE(backend.addSequenceStep(), 2);
+        backend.setSequenceStepType(2, QStringLiteral("wait"));
+        backend.setSequenceStepWait(2, 20);
+        backend.setSequenceRepeat(2);
+
+        backend.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.sequencing(), 3000);
+        QCOMPARE(sink.clicks, 2);
+        QCOMPARE(sink.last, MouseButton::Right);
+        QCOMPARE(keySink.presses, 2);
+        QCOMPARE(keySink.last, int(KEY_A));
+        QCOMPARE(backend.sequenceActions(), qint64(4));
+        QVERIFY(backend.error().isEmpty());
+    }
+
+    void sequenceStepsCanBeEditedMovedAndRemoved()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        std::atomic<bool> focus {false};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.soberFocus = &focus;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        QCOMPARE(backend.addSequenceStep(), 0);
+        QCOMPARE(backend.addSequenceStep(), 1);
+        backend.setSequenceStepType(1, QStringLiteral("key"));
+        QCOMPARE(backend.addSequenceStep(), 2);
+        backend.setSequenceStepType(2, QStringLiteral("wait"));
+        backend.setSequenceStepPosition(0, 99999999, -99999999, true);
+        QCOMPARE(backend.sequenceSteps().size(), 3);
+        QCOMPARE(backend.sequenceSteps().at(0).toMap().value(QStringLiteral("x")).toInt(), 100000);
+        QCOMPARE(backend.sequenceSteps().at(0).toMap().value(QStringLiteral("y")).toInt(), -100000);
+
+        backend.moveSequenceStep(0, 1);
+        QCOMPARE(backend.sequenceSteps().at(0).toMap().value(QStringLiteral("type")).toString(),
+                 QStringLiteral("key"));
+        QCOMPARE(backend.sequenceSteps().at(1).toMap().value(QStringLiteral("type")).toString(),
+                 QStringLiteral("click"));
+
+        backend.removeSequenceStep(2);
+        QCOMPARE(backend.sequenceSteps().size(), 2);
+        backend.setSequenceRepeat(99999999);
+        QCOMPARE(backend.sequenceRepeat(), 1000000);
+    }
+
+    void sequenceStopsAtTheClickLimit()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        std::atomic<bool> focus {false};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.soberFocus = &focus;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setMode(QStringLiteral("sequence"));
+        backend.setLimit(2);
+        QCOMPARE(backend.addSequenceStep(), 0);
+        backend.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.sequencing(), 3000);
+        QCOMPARE(sink.clicks, 2);
+    }
+
+    void feedbackSettingsPersistAcrossProfiles()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        std::atomic<bool> focus {false};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.soberFocus = &focus;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        backend.setFeedbackSound(true);
+        backend.setFeedbackNotify(true);
+        QVERIFY(backend.feedbackSound());
+        QVERIFY(backend.feedbackNotify());
+        QVERIFY(backend.createProfile(QStringLiteral("Other")));
+        QVERIFY(backend.selectProfile(QStringLiteral("Other")));
+        QVERIFY(backend.feedbackSound());
+        QVERIFY(backend.feedbackNotify());
+
+        Backend reloaded(options);
+        QVERIFY(reloaded.feedbackSound());
+        QVERIFY(reloaded.feedbackNotify());
     }
 
     void uinputWritesReachTheDescriptor()

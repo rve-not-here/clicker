@@ -78,6 +78,8 @@ Settings Settings::load(const QString &path) {
     if (!settings.emergencyStop.valid())
         settings.emergencyStop = Hotkey::Key{QStringLiteral("F12")};
     settings.emergencyStopEnabled = root.value("emergencyStopEnabled").toBool(true);
+    settings.feedbackSound = root.value("feedbackSound").toBool(settings.feedbackSound);
+    settings.feedbackNotify = root.value("feedbackNotify").toBool(settings.feedbackNotify);
     return settings;
 }
 
@@ -155,6 +157,29 @@ Settings Settings::fromJson(const QJsonObject &object) {
             settings.autoKeys.append(key);
         }
     }
+
+    settings.sequenceRepeat = qBound(0, object.value("sequenceRepeat").toInt(settings.sequenceRepeat), 1000000);
+    if (object.contains("sequence")) {
+        settings.sequence.clear();
+        const QJsonArray array = object.value("sequence").toArray();
+        for (const QJsonValue &value : array) {
+            if (settings.sequence.size() >= 50)
+                break;
+            const QJsonObject stepObject = value.toObject();
+            SequenceStep step;
+            const QString type = stepObject.value("type").toString(step.type);
+            step.type = (type == "click" || type == "key" || type == "wait") ? type : QStringLiteral("click");
+            const QString button = stepObject.value("button").toString(step.button);
+            if (button == "left" || button == "right" || button == "middle")
+                step.button = button;
+            step.key = stepObject.value("key").toString();
+            step.waitMs = qBound(0, stepObject.value("waitMs").toInt(step.waitMs), 60000);
+            step.x = qBound(-100000, stepObject.value("x").toInt(step.x), 100000);
+            step.y = qBound(-100000, stepObject.value("y").toInt(step.y), 100000);
+            step.hasPosition = stepObject.value("hasPosition").toBool(step.hasPosition);
+            settings.sequence.append(step);
+        }
+    }
     return settings;
 }
 
@@ -185,6 +210,20 @@ QJsonObject Settings::toJson() const {
         autoKeyArray.append(keyObject);
     }
     object.insert("autoKeys", autoKeyArray);
+    QJsonArray sequenceArray;
+    for (const SequenceStep &step : sequence) {
+        QJsonObject stepObject;
+        stepObject.insert("type", step.type);
+        stepObject.insert("button", step.button);
+        stepObject.insert("key", step.key);
+        stepObject.insert("waitMs", step.waitMs);
+        stepObject.insert("x", step.x);
+        stepObject.insert("y", step.y);
+        stepObject.insert("hasPosition", step.hasPosition);
+        sequenceArray.append(stepObject);
+    }
+    object.insert("sequence", sequenceArray);
+    object.insert("sequenceRepeat", sequenceRepeat);
     return object;
 }
 
@@ -209,6 +248,8 @@ bool Settings::save(const QString &path, QString *error) const {
     object.insert("startStopEnabled", startStopEnabled);
     object.insert("emergencyStopKey", emergencyStop.key);
     object.insert("emergencyStopEnabled", emergencyStopEnabled);
+    object.insert("feedbackSound", feedbackSound);
+    object.insert("feedbackNotify", feedbackNotify);
 
     // Written beside the target and renamed, so a crash never leaves half a
     // config behind.

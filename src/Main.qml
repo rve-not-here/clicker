@@ -33,8 +33,10 @@ ApplicationWindow {
                                 || limitField.activeFocus || delayField.activeFocus
                                 || keyIntervalField.activeFocus
                                 || xField.activeFocus || yField.activeFocus
+                                || repeatField.activeFocus
     readonly property bool keyMode: backend.mode === "key"
     readonly property bool busy: backend.clicking || backend.starting || backend.keying
+                                 || backend.sequencing
 
     onKeyModeChanged: {
         height = keyMode ? 330 : 400
@@ -71,6 +73,8 @@ ApplicationWindow {
                          ? backend.setEmergencyStopKey(key)
                          : captureKind === "autokey"
                          ? backend.setAutoKey(captureIndex, key)
+                         : captureKind === "sequencekey"
+                         ? backend.setSequenceStepKey(captureIndex, key)
                          : backend.setBindingKey(captureIndex, key)
         if (accepted)
             finishCapture()
@@ -334,6 +338,12 @@ ApplicationWindow {
                         ButtonGroup.group: modeGroup
                         onClicked: backend.setMode("key")
                     }
+                    ChoiceButton {
+                        text: qsTr("Sequence")
+                        checked: backend.mode === "sequence"
+                        ButtonGroup.group: modeGroup
+                        onClicked: backend.setMode("sequence")
+                    }
                 }
 
                 IconButton {
@@ -510,6 +520,50 @@ ApplicationWindow {
 
             Rectangle {
                 Layout.fillWidth: true
+                implicitHeight: feedbackColumn.implicitHeight + 16
+                color: win.surface
+                radius: Math.min(5, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: feedbackColumn
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Start/Stop Feedback")
+                        color: win.fg
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        CompactCheckBox {
+                            text: qsTr("Play a sound")
+                            checked: backend.feedbackSound
+                            onToggled: backend.setFeedbackSound(checked)
+                        }
+                        CompactCheckBox {
+                            text: qsTr("Show a notification")
+                            checked: backend.feedbackNotify
+                            onToggled: backend.setFeedbackNotify(checked)
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("A short sound and/or desktop notification when automation starts or stops, so the shortcut confirms itself from any app.")
+                        color: win.muted
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
                 visible: backend.error.length > 0
                 implicitHeight: errorRow.implicitHeight + 10
                 color: "#291416"
@@ -543,7 +597,8 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
                 focusPolicy: Qt.NoFocus
-                enabled: backend.keying || backend.mode === "clicker"
+                enabled: backend.keying || backend.sequencing || backend.mode === "clicker"
+                         || (backend.mode === "sequence" && backend.sequenceSteps.length > 0)
                          || (backend.autoKeyAvailable && backend.autoKeys.length > 0)
                 opacity: enabled ? 1 : 0.55
                 onClicked: backend.toggle()
@@ -574,10 +629,15 @@ ApplicationWindow {
                           ? (backend.clicking ? qsTr("Running")
                              : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
                                                 : qsTr("Idle"))
+                          : backend.mode === "sequence"
+                          ? (backend.sequencing ? qsTr("Running")
+                             : backend.starting ? qsTr("Starting in %1").arg(backend.countdown)
+                                                : qsTr("Idle"))
                           : (backend.keying ? (backend.soberFocused ? qsTr("Running")
                                                                     : qsTr("Waiting for Sober"))
                                             : qsTr("Idle"))
-                    color: (backend.clicking || (backend.keying && backend.soberFocused)) ? "#8fe39a"
+                    color: (backend.clicking || backend.sequencing
+                            || (backend.keying && backend.soberFocused)) ? "#8fe39a"
                            : (backend.starting || backend.keying) ? theme.accent : win.muted
                     font.pixelSize: 10
                 }
@@ -589,8 +649,12 @@ ApplicationWindow {
                 Label {
                     text: backend.mode === "clicker"
                           ? qsTr("%n clicks", "", backend.clicks)
+                          : backend.mode === "sequence"
+                          ? qsTr("%n steps run", "", backend.sequenceActions)
                           : qsTr("%n key presses", "", backend.keyPresses)
-                    color: (backend.mode === "clicker" ? backend.clicks : backend.keyPresses) > 0
+                    color: (backend.mode === "clicker" ? backend.clicks
+                            : backend.mode === "sequence" ? backend.sequenceActions
+                                                          : backend.keyPresses) > 0
                            ? win.fg : win.muted
                     font.pixelSize: 10
                 }
@@ -878,6 +942,210 @@ ApplicationWindow {
                         color: "#d9b45a"
                         font.pixelSize: 9
                         wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                visible: backend.mode === "sequence"
+                implicitHeight: sequenceColumn.implicitHeight + 16
+                color: win.surface
+                radius: Math.min(5, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: sequenceColumn
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        Label {
+                            text: qsTr("Click Sequence")
+                            color: win.fg
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        Item { Layout.fillWidth: true }
+                        IconButton {
+                            text: "+"
+                            tip: qsTr("Add Step")
+                            enabled: backend.sequenceSteps.length < 50
+                            onClicked: backend.addSequenceStep()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        FieldLabel { text: qsTr("Repeat") }
+                        NumberField {
+                            id: repeatField
+                            value: backend.sequenceRepeat
+                            from: 0
+                            to: 1000000
+                            onCommitted: backend.setSequenceRepeat(amount)
+                        }
+                        Label {
+                            text: qsTr("0 = forever")
+                            color: win.muted
+                            font.pixelSize: 9
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
+                    Repeater {
+                        model: backend.sequenceSteps
+
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                Label {
+                                    text: (index + 1).toString()
+                                    color: win.muted
+                                    font.pixelSize: 10
+                                    Layout.preferredWidth: 14
+                                }
+                                ComboBox {
+                                    Layout.preferredWidth: 76
+                                    Layout.preferredHeight: 24
+                                    font.pixelSize: 10
+                                    model: [qsTr("Click"), qsTr("Key"), qsTr("Wait")]
+                                    currentIndex: modelData.type === "key" ? 1
+                                                  : modelData.type === "wait" ? 2 : 0
+                                    onActivated: typeIndex => backend.setSequenceStepType(index, ["click", "key", "wait"][typeIndex])
+                                }
+                                Item { Layout.fillWidth: true }
+                                IconButton {
+                                    text: "↑"
+                                    tip: qsTr("Move Up")
+                                    enabled: index > 0
+                                    onClicked: backend.moveSequenceStep(index, -1)
+                                }
+                                IconButton {
+                                    text: "↓"
+                                    tip: qsTr("Move Down")
+                                    enabled: index < backend.sequenceSteps.length - 1
+                                    onClicked: backend.moveSequenceStep(index, 1)
+                                }
+                                IconButton {
+                                    text: "×"
+                                    tip: qsTr("Remove Step")
+                                    onClicked: backend.removeSequenceStep(index)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                visible: modelData.type === "click"
+
+                                ComboBox {
+                                    Layout.preferredWidth: 84
+                                    Layout.preferredHeight: 24
+                                    font.pixelSize: 10
+                                    model: [qsTr("Left"), qsTr("Right"), qsTr("Middle")]
+                                    currentIndex: modelData.button === "left" ? 0
+                                                  : modelData.button === "right" ? 1 : 2
+                                    onActivated: buttonIndex => backend.setSequenceStepButton(index, ["left", "right", "middle"][buttonIndex])
+                                }
+                                CompactCheckBox {
+                                    text: qsTr("Position")
+                                    checked: modelData.hasPosition
+                                    onToggled: checked => backend.setSequenceStepPosition(index, modelData.x, modelData.y, checked)
+                                }
+                                NumberField {
+                                    value: modelData.x
+                                    from: -100000
+                                    to: 100000
+                                    enabled: modelData.hasPosition
+                                    opacity: modelData.hasPosition ? 1 : 0.45
+                                    onCommitted: amount => backend.setSequenceStepPosition(index, amount, modelData.y, modelData.hasPosition)
+                                }
+                                NumberField {
+                                    value: modelData.y
+                                    from: -100000
+                                    to: 100000
+                                    enabled: modelData.hasPosition
+                                    opacity: modelData.hasPosition ? 1 : 0.45
+                                    onCommitted: amount => backend.setSequenceStepPosition(index, modelData.x, amount, modelData.hasPosition)
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                visible: modelData.type === "key"
+
+                                KeyChip {
+                                    keyLabel: modelData.key
+                                    assigned: modelData.key.length > 0
+                                    highlighted: win.capturing && win.captureKind === "sequencekey"
+                                                 && win.captureIndex === index
+                                }
+                                IconButton {
+                                    text: "✎"
+                                    tip: qsTr("Set Key")
+                                    onClicked: win.beginCapture(index, "sequencekey")
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                visible: modelData.type === "wait"
+
+                                NumberField {
+                                    value: modelData.waitMs
+                                    from: 0
+                                    to: 60000
+                                    onCommitted: amount => backend.setSequenceStepWait(index, amount)
+                                }
+                                Label { text: qsTr("ms"); color: win.muted; font.pixelSize: 10 }
+                            }
+                        }
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.sequenceSteps.length === 0
+                        text: qsTr("Use + to add a step.")
+                        color: win.muted
+                        font.pixelSize: 9
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Steps run in order, then the whole sequence repeats. Position moves need Hyprland; elsewhere a click lands at the cursor.")
+                        color: win.muted
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        visible: backend.feedback.length > 0
+                        text: backend.feedback
+                        color: "#8fe39a"
+                        font.pixelSize: 9
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Custom shortcuts are paused in Sequence mode; Start/Stop and Emergency Stop still work.")
+                        color: win.muted
+                        font.pixelSize: 9
                     }
                 }
             }

@@ -1,4 +1,4 @@
-QT += core gui qml quick quickcontrols2 network
+QT += core gui qml quick quickcontrols2 network multimedia dbus
 
 CONFIG += c++17 release
 TARGET = clicker
@@ -17,6 +17,7 @@ HEADERS += \
     src/hotkey.h \
     src/hyprctl.h \
     src/localipc.h \
+    src/sequenceloop.h \
     src/settings.h \
     src/soberfocus.h \
     src/theme.h \
@@ -31,6 +32,7 @@ SOURCES += \
     src/globalhotkeys.cpp \
     src/hotkey.cpp \
     src/localipc.cpp \
+    src/sequenceloop.cpp \
     src/settings.cpp \
     src/soberfocus.cpp \
     src/theme.cpp \

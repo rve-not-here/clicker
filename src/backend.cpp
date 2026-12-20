@@ -2,10 +2,14 @@
 #include "hyprctl.h"
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusInterface>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonParseError>
+#include <QSoundEffect>
 #include <QStandardPaths>
+#include <QUrl>
 
 #include <algorithm>
 
@@ -48,6 +52,7 @@ Backend::Backend(const Options &options, QObject *parent)
             m_clicking = false;
             emit clickingChanged();
             emit runningChanged();
+            announce(false);
         }
     });
     connect(m_loop.get(), &ClickLoop::failed, this, [this] {
@@ -94,8 +99,39 @@ Backend::Backend(const Options &options, QObject *parent)
             m_keying = false;
             emit keyingChanged();
             emit runningChanged();
+            announce(false);
         }
     });
+
+    m_sequenceLoop = std::make_unique<SequenceLoop>(m_sink, m_keySink, m_focusFlag, this);
+    connect(m_sequenceLoop.get(), &SequenceLoop::progressed, this, [this](qint64 actions) {
+        m_sequenceActions = actions;
+        emit sequenceActionsChanged();
+    });
+    connect(m_sequenceLoop.get(), &SequenceLoop::failed, this, [this] {
+        setError(tr("Click sequence stopped: a virtual input device is no longer writable."));
+        if (m_sequencing) {
+            m_sequencing = false;
+            emit sequencingChanged();
+            emit runningChanged();
+            announce(false);
+        }
+    });
+    connect(m_sequenceLoop.get(), &SequenceLoop::stopped, this, [this] {
+        if (m_sequencing) {
+            m_sequencing = false;
+            emit sequencingChanged();
+            emit runningChanged();
+            announce(false);
+        }
+    });
+
+    m_startSound = std::make_unique<QSoundEffect>(this);
+    if (QFile::exists(QStringLiteral(":/sounds/start.wav")))
+        m_startSound->setSource(QUrl(QStringLiteral("qrc:/sounds/start.wav")));
+    m_stopSound = std::make_unique<QSoundEffect>(this);
+    if (QFile::exists(QStringLiteral(":/sounds/stop.wav")))
+        m_stopSound->setSource(QUrl(QStringLiteral("qrc:/sounds/stop.wav")));
 
     m_hyprctl = QStandardPaths::findExecutable(QStringLiteral("hyprctl"));
     m_hyprAvailable = m_globalHotkeysEnabled &&
@@ -167,6 +203,8 @@ Backend::Backend(const Options &options, QObject *parent)
         emit runningChanged();
         if (m_mode == Mode::Clicker)
             beginRunFromSettings();
+        else if (m_mode == Mode::Sequence)
+            beginSequenceLoop();
     });
 
     m_positionWatch.setInterval(750);
@@ -189,6 +227,8 @@ Backend::~Backend() {
     stopAll();
     if (m_keyLoop)
         m_keyLoop->end();
+    if (m_sequenceLoop)
+        m_sequenceLoop->end();
     m_hotkeyService.reset();
     m_startStopHotkeyService.reset();
     m_emergencyHotkeyService.reset();
@@ -394,6 +434,8 @@ bool Backend::deleteProfile(const QString &name) {
         const bool startStopEnabled = m_settings.startStopEnabled;
         const Hotkey::Key emergency = m_settings.emergencyStop;
         const bool emergencyEnabled = m_settings.emergencyStopEnabled;
+        const bool feedbackSound = m_settings.feedbackSound;
+        const bool feedbackNotify = m_settings.feedbackNotify;
         stopAll();
         m_settings = Settings::fromJson(profiles.value(next));
         m_settings.profiles = profiles;
@@ -402,11 +444,14 @@ bool Backend::deleteProfile(const QString &name) {
         m_settings.startStopEnabled = startStopEnabled;
         m_settings.emergencyStop = emergency;
         m_settings.emergencyStopEnabled = emergencyEnabled;
+        m_settings.feedbackSound = feedbackSound;
+        m_settings.feedbackNotify = feedbackNotify;
         save();
         syncGlobalHotkeys();
         emit intervalChanged(); emit jitterChanged(); emit buttonChanged(); emit doubleClickChanged();
         emit limitChanged(); emit delayChanged(); emit positionChanged(); emit clickTargetChanged();
         emit keyIntervalChanged(); emit autoKeysChanged(); emit bindingsChanged(); emit profilesChanged();
+        emit sequenceChanged(); emit feedbackSettingsChanged();
         setFeedback(tr("Profile deleted."));
         return true;
     }
@@ -430,6 +475,8 @@ bool Backend::selectProfile(const QString &name) {
     const bool startStopEnabled = m_settings.startStopEnabled;
     const Hotkey::Key emergency = m_settings.emergencyStop;
     const bool emergencyEnabled = m_settings.emergencyStopEnabled;
+    const bool feedbackSound = m_settings.feedbackSound;
+    const bool feedbackNotify = m_settings.feedbackNotify;
     m_settings = Settings::fromJson(profiles.value(name));
     m_settings.profiles = profiles;
     m_settings.activeProfile = name;
@@ -437,11 +484,14 @@ bool Backend::selectProfile(const QString &name) {
     m_settings.startStopEnabled = startStopEnabled;
     m_settings.emergencyStop = emergency;
     m_settings.emergencyStopEnabled = emergencyEnabled;
+    m_settings.feedbackSound = feedbackSound;
+    m_settings.feedbackNotify = feedbackNotify;
     save();
     syncGlobalHotkeys();
     emit intervalChanged(); emit jitterChanged(); emit buttonChanged(); emit doubleClickChanged();
     emit limitChanged(); emit delayChanged(); emit positionChanged(); emit clickTargetChanged();
     emit keyIntervalChanged(); emit autoKeysChanged(); emit bindingsChanged(); emit profilesChanged();
+    emit sequenceChanged(); emit feedbackSettingsChanged();
     setFeedback(tr("Profile switched. Automation remains stopped."));
     return true;
 }
@@ -638,6 +688,7 @@ void Backend::beginRun(int interval, int jitter, MouseButton button, bool double
 
     m_loop->setFocusRequired(m_settings.clickTarget == QStringLiteral("sober"));
     m_loop->begin(interval, jitter, button, doubleClick, limit);
+    announce(true);
 }
 
 void Backend::updateLive() {
@@ -652,7 +703,12 @@ void Backend::beginRunFromSettings() {
 }
 
 QString Backend::mode() const {
-    return m_mode == Mode::Clicker ? QStringLiteral("clicker") : QStringLiteral("key");
+    switch (m_mode) {
+    case Mode::AutoKey: return QStringLiteral("key");
+    case Mode::Sequence: return QStringLiteral("sequence");
+    case Mode::Clicker: break;
+    }
+    return QStringLiteral("clicker");
 }
 
 bool Backend::soberFocused() const {
@@ -660,7 +716,9 @@ bool Backend::soberFocused() const {
 }
 
 void Backend::setMode(const QString &mode) {
-    const Mode next = mode == QStringLiteral("key") ? Mode::AutoKey : Mode::Clicker;
+    const Mode next = mode == QStringLiteral("key") ? Mode::AutoKey
+                        : mode == QStringLiteral("sequence") ? Mode::Sequence
+                                                             : Mode::Clicker;
     if (next == m_mode)
         return;
 
@@ -674,18 +732,26 @@ void Backend::start() {
     m_emergencyStopped = false;
     if (m_mode == Mode::Clicker) {
         stopAutoKey();
+        stopSequence();
         startClicker();
+    } else if (m_mode == Mode::AutoKey) {
+        stopClicker();
+        stopSequence();
+        startAutoKey();
     } else {
         stopClicker();
-        startAutoKey();
+        stopAutoKey();
+        startSequence();
     }
 }
 
 void Backend::stop() {
     if (m_mode == Mode::Clicker)
         stopClicker();
-    else
+    else if (m_mode == Mode::AutoKey)
         stopAutoKey();
+    else
+        stopSequence();
 }
 
 void Backend::toggle() {
@@ -738,6 +804,7 @@ void Backend::stopClicker() {
     m_clicking = false;
     emit clickingChanged();
     emit runningChanged();
+    announce(false);
 }
 
 void Backend::startAutoKey() {
@@ -785,6 +852,7 @@ void Backend::startAutoKey() {
     // the live focus flag on every iteration, so it cannot type out of focus.
     if (soberFocused())
         beginAutoKeyLoop();
+    announce(true);
 }
 
 void Backend::beginAutoKeyLoop() {
@@ -812,11 +880,95 @@ void Backend::stopAutoKey() {
     m_keying = false;
     emit keyingChanged();
     emit runningChanged();
+    announce(false);
+}
+
+void Backend::startSequence() {
+    if (m_mode != Mode::Sequence || m_sequencing || m_clicking || m_keying || m_starting)
+        return;
+
+    if (m_settings.sequence.isEmpty()) {
+        setError(tr("Add at least one step to the sequence."));
+        return;
+    }
+    for (const SequenceStep &step : m_settings.sequence) {
+        if (step.type == QStringLiteral("key")) {
+            if (!Hotkey::Key{step.key}.valid() || Hotkey::linuxKeyCode(step.key) == 0) {
+                setError(tr("%1 cannot be pressed by a sequence step.").arg(step.key.isEmpty() ? QStringLiteral("?") : step.key));
+                return;
+            }
+        }
+    }
+
+    if (!m_sink->isOpen()) {
+        QString openError;
+        if (!m_sink->open(&openError)) {
+            setError(tr("Cannot open /dev/uinput: %1").arg(openError));
+            return;
+        }
+    }
+    const bool needsKeyboard = std::any_of(m_settings.sequence.cbegin(), m_settings.sequence.cend(),
+                                           [](const SequenceStep &step) { return step.type == QStringLiteral("key"); });
+    if (needsKeyboard && !m_keySink->isOpen()) {
+        QString openError;
+        if (!m_keySink->open(&openError)) {
+            setError(tr("Cannot open /dev/uinput: %1").arg(openError));
+            return;
+        }
+    }
+
+    clearError();
+    if (m_settings.delay > 0) {
+        m_starting = true;
+        m_countdown = m_settings.delay;
+        emit startingChanged();
+        emit countdownChanged();
+        emit runningChanged();
+        m_startTimer.start();
+        return;
+    }
+
+    beginSequenceLoop();
+}
+
+void Backend::beginSequenceLoop() {
+    if (m_emergencyStopped || m_mode != Mode::Sequence || m_sequencing || m_sequenceLoop->isRunning())
+        return;
+
+    m_sequenceActions = 0;
+    emit sequenceActionsChanged();
+    m_sequencing = true;
+    emit sequencingChanged();
+    emit runningChanged();
+
+    m_sequenceLoop->setFocusRequired(m_settings.clickTarget == QStringLiteral("sober"));
+    m_sequenceLoop->begin(m_settings.sequence, m_settings.sequenceRepeat, m_settings.limit, m_hyprctl);
+    announce(true);
+}
+
+void Backend::stopSequence() {
+    if (m_starting && m_mode == Mode::Sequence) {
+        m_startTimer.stop();
+        m_starting = false;
+        m_countdown = 0;
+        emit startingChanged();
+        emit countdownChanged();
+        emit runningChanged();
+        return;
+    }
+    if (!m_sequencing)
+        return;
+    m_sequenceLoop->end();
+    m_sequencing = false;
+    emit sequencingChanged();
+    emit runningChanged();
+    announce(false);
 }
 
 void Backend::stopAll() {
     stopClicker();
     stopAutoKey();
+    stopSequence();
 }
 
 void Backend::setInterval(int value) {
@@ -919,6 +1071,8 @@ void Backend::setClickTarget(const QString &target) {
     emit clickTargetChanged();
     if (m_loop)
         m_loop->setFocusRequired(normalized == QStringLiteral("sober"));
+    if (m_sequenceLoop)
+        m_sequenceLoop->setFocusRequired(normalized == QStringLiteral("sober"));
 }
 
 bool Backend::moveCursorToPosition() {
@@ -1129,6 +1283,195 @@ bool Backend::setAutoKey(int index, int key) {
     }
     emit autoKeysChanged();
     return true;
+}
+
+QVariantList Backend::sequenceSteps() const {
+    QVariantList list;
+    for (const SequenceStep &step : m_settings.sequence) {
+        QVariantMap item;
+        item.insert(QStringLiteral("type"), step.type);
+        item.insert(QStringLiteral("button"), step.button);
+        item.insert(QStringLiteral("key"), step.key);
+        item.insert(QStringLiteral("waitMs"), step.waitMs);
+        item.insert(QStringLiteral("x"), step.x);
+        item.insert(QStringLiteral("y"), step.y);
+        item.insert(QStringLiteral("hasPosition"), step.hasPosition);
+        list.append(item);
+    }
+    return list;
+}
+
+int Backend::addSequenceStep() {
+    if (m_settings.sequence.size() >= 50) {
+        setError(tr("A sequence can have up to 50 steps."));
+        return -1;
+    }
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence.append(SequenceStep{});
+    if (save())
+        clearError();
+    emit sequenceChanged();
+    return m_settings.sequence.size() - 1;
+}
+
+void Backend::removeSequenceStep(int index) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence.removeAt(index);
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::moveSequenceStep(int index, int direction) {
+    const int target = index + direction;
+    if (index < 0 || index >= m_settings.sequence.size() || target < 0 ||
+        target >= m_settings.sequence.size())
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence.swapItemsAt(index, target);
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::setSequenceStepType(int index, const QString &type) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return;
+    if (type != QStringLiteral("click") && type != QStringLiteral("key") && type != QStringLiteral("wait"))
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence[index].type = type;
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::setSequenceStepButton(int index, const QString &button) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return;
+    if (button != QStringLiteral("left") && button != QStringLiteral("right") &&
+        button != QStringLiteral("middle"))
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence[index].button = button;
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::setSequenceStepWait(int index, int waitMs) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence[index].waitMs = qBound(0, waitMs, 60000);
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::setSequenceStepPosition(int index, int x, int y, bool hasPosition) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return;
+    if (m_sequencing)
+        stopSequence();
+    SequenceStep &step = m_settings.sequence[index];
+    step.x = qBound(-100000, x, 100000);
+    step.y = qBound(-100000, y, 100000);
+    step.hasPosition = hasPosition;
+    save();
+    emit sequenceChanged();
+}
+
+bool Backend::setSequenceStepKey(int index, int key) {
+    if (index < 0 || index >= m_settings.sequence.size())
+        return false;
+
+    const Hotkey::Key candidate = Hotkey::fromQt(key);
+    if (!candidate.valid()) {
+        setError(tr("That key cannot be used by a sequence step."));
+        return false;
+    }
+    if (Hotkey::linuxKeyCode(candidate.key) == 0) {
+        setError(tr("%1 cannot be pressed by a sequence step.").arg(candidate.key));
+        return false;
+    }
+    if (candidate.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for Emergency Stop."));
+        return false;
+    }
+    if (candidate.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for the Start/Stop shortcut."));
+        return false;
+    }
+
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequence[index].key = candidate.key;
+    if (save()) {
+        clearError();
+        setFeedback(tr("Sequence step key saved."));
+    }
+    emit sequenceChanged();
+    return true;
+}
+
+void Backend::setSequenceRepeat(int value) {
+    value = qBound(0, value, 1000000);
+    if (value == m_settings.sequenceRepeat)
+        return;
+    if (m_sequencing)
+        stopSequence();
+    m_settings.sequenceRepeat = value;
+    save();
+    emit sequenceChanged();
+}
+
+void Backend::setFeedbackSound(bool enabled) {
+    if (enabled == m_settings.feedbackSound)
+        return;
+    m_settings.feedbackSound = enabled;
+    save();
+    emit feedbackSettingsChanged();
+}
+
+void Backend::setFeedbackNotify(bool enabled) {
+    if (enabled == m_settings.feedbackNotify)
+        return;
+    m_settings.feedbackNotify = enabled;
+    save();
+    emit feedbackSettingsChanged();
+}
+
+void Backend::announce(bool started) {
+    if (!m_settings.feedbackSound && !m_settings.feedbackNotify)
+        return;
+
+    if (m_settings.feedbackSound) {
+        QSoundEffect *effect = started ? m_startSound.get() : m_stopSound.get();
+        if (effect && effect->status() == QSoundEffect::Ready)
+            effect->play();
+    }
+    if (m_settings.feedbackNotify) {
+        const QDBusConnection bus = QDBusConnection::sessionBus();
+        if (bus.isConnected()) {
+            QDBusInterface notifications(QStringLiteral("org.freedesktop.Notifications"),
+                                       QStringLiteral("/org/freedesktop/Notifications"),
+                                       QStringLiteral("org.freedesktop.Notifications"), bus);
+            if (notifications.isValid()) {
+                const QString label = m_mode == Mode::AutoKey ? tr("Auto Key")
+                                      : m_mode == Mode::Sequence ? tr("Click sequence")
+                                                                 : tr("Auto Clicker");
+                notifications.call(QStringLiteral("Notify"), QStringLiteral("clicker"), 0u,
+                                   QStringLiteral("clicker"), QStringLiteral("Clicker"),
+                                   started ? tr("Started: %1").arg(label)
+                                           : tr("Stopped: %1").arg(label),
+                                   QStringList{}, QVariantMap{}, 3000);
+            }
+        }
+    }
 }
 
 void Backend::beginKeyCapture() {

@@ -12,8 +12,11 @@
 #include "clickloop.h"
 #include "globalhotkeys.h"
 #include "hotkey.h"
+#include "sequenceloop.h"
 #include "settings.h"
 #include "soberfocus.h"
+
+class QSoundEffect;
 
 // The app's state and work: settings, the click and Auto Key loops, the
 // virtual input devices, and the global shortcuts registered through the
@@ -60,6 +63,13 @@ class Backend : public QObject {
     Q_PROPERTY(bool soberFocused READ soberFocused NOTIFY soberFocusedChanged)
     Q_PROPERTY(bool autoKeyAvailable READ autoKeyAvailable CONSTANT)
 
+    Q_PROPERTY(QVariantList sequenceSteps READ sequenceSteps NOTIFY sequenceChanged)
+    Q_PROPERTY(int sequenceRepeat READ sequenceRepeat NOTIFY sequenceChanged)
+    Q_PROPERTY(bool sequencing READ sequencing NOTIFY sequencingChanged)
+    Q_PROPERTY(qint64 sequenceActions READ sequenceActions NOTIFY sequenceActionsChanged)
+    Q_PROPERTY(bool feedbackSound READ feedbackSound NOTIFY feedbackSettingsChanged)
+    Q_PROPERTY(bool feedbackNotify READ feedbackNotify NOTIFY feedbackSettingsChanged)
+
     Q_PROPERTY(QString feedback READ feedback NOTIFY feedbackChanged)
     Q_PROPERTY(bool hyprAvailable READ hyprAvailable CONSTANT)
 
@@ -98,7 +108,7 @@ public:
     bool emergencyStopSupported() const;
 
     QString mode() const;
-    bool running() const { return m_clicking || m_starting || m_keying; }
+    bool running() const { return m_clicking || m_starting || m_keying || m_sequencing; }
     bool clicking() const { return m_clicking; }
     bool starting() const { return m_starting; }
     int countdown() const { return m_countdown; }
@@ -116,6 +126,13 @@ public:
     qint64 keyPresses() const { return m_keyPresses; }
     bool soberFocused() const;
     bool autoKeyAvailable() const { return m_autoKeyAvailable; }
+
+    QVariantList sequenceSteps() const;
+    int sequenceRepeat() const { return m_settings.sequenceRepeat; }
+    bool sequencing() const { return m_sequencing; }
+    qint64 sequenceActions() const { return m_sequenceActions; }
+    bool feedbackSound() const { return m_settings.feedbackSound; }
+    bool feedbackNotify() const { return m_settings.feedbackNotify; }
 
     QString feedback() const { return m_feedback; }
     bool hyprAvailable() const { return m_hyprAvailable; }
@@ -158,6 +175,18 @@ public:
     Q_INVOKABLE void removeAutoKey(int index);
     Q_INVOKABLE bool setAutoKey(int index, int key);
 
+    Q_INVOKABLE int addSequenceStep();
+    Q_INVOKABLE void removeSequenceStep(int index);
+    Q_INVOKABLE void moveSequenceStep(int index, int direction);
+    Q_INVOKABLE void setSequenceStepType(int index, const QString &type);
+    Q_INVOKABLE void setSequenceStepButton(int index, const QString &button);
+    Q_INVOKABLE void setSequenceStepWait(int index, int waitMs);
+    Q_INVOKABLE void setSequenceStepPosition(int index, int x, int y, bool hasPosition);
+    Q_INVOKABLE bool setSequenceStepKey(int index, int key);
+    Q_INVOKABLE void setSequenceRepeat(int value);
+    Q_INVOKABLE void setFeedbackSound(bool enabled);
+    Q_INVOKABLE void setFeedbackNotify(bool enabled);
+
     Q_INVOKABLE int addBinding();
     Q_INVOKABLE void removeBinding(int index);
     Q_INVOKABLE bool setBindingKey(int index, int key);
@@ -190,13 +219,18 @@ signals:
     void keyingChanged();
     void keyPressesChanged();
     void soberFocusedChanged();
+    void sequenceChanged();
+    void sequencingChanged();
+    void sequenceActionsChanged();
+    void feedbackSettingsChanged();
     void feedbackChanged();
     void errorChanged();
 
 private:
     enum class Mode {
         Clicker,
-        AutoKey
+        AutoKey,
+        Sequence
     };
 
     void startClicker();
@@ -204,8 +238,11 @@ private:
     void startAutoKey();
     void stopAutoKey();
     void beginAutoKeyLoop();
+    void startSequence();
+    void stopSequence();
+    void beginSequenceLoop();
     void stopAll();
-    bool isRunning() const { return m_clicking || m_starting || m_keying; }
+    bool isRunning() const { return m_clicking || m_starting || m_keying || m_sequencing; }
 
     void beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit);
     void beginRunFromSettings();
@@ -217,6 +254,7 @@ private:
     bool hasKey(const QString &name) const;
     void setError(const QString &text);
     void setFeedback(const QString &text);
+    void announce(bool started);
 
     bool moveCursorToPosition();
 
@@ -230,6 +268,9 @@ private:
     std::unique_ptr<KeySink> m_ownedKeySink;
     KeySink *m_keySink = nullptr;
     std::unique_ptr<AutoKeyLoop> m_keyLoop;
+    std::unique_ptr<SequenceLoop> m_sequenceLoop;
+    std::unique_ptr<QSoundEffect> m_startSound;
+    std::unique_ptr<QSoundEffect> m_stopSound;
     std::unique_ptr<SoberFocusMonitor> m_focusMonitor;
     std::atomic<bool> m_soberFocused{false};
     std::atomic<bool> *m_focusFlag = nullptr;
@@ -248,6 +289,8 @@ private:
     bool m_keying = false;
     qint64 m_keyPresses = 0;
     bool m_autoKeyAvailable = false;
+    bool m_sequencing = false;
+    qint64 m_sequenceActions = 0;
 
     QString m_error;
     QString m_feedback;

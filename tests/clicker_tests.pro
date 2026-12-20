@@ -1,4 +1,4 @@
-QT += core gui network testlib
+QT += core gui network testlib multimedia dbus
 
 CONFIG += c++17 testcase
 TARGET = clicker_tests
@@ -19,6 +19,7 @@ HEADERS += \
     ../src/hotkey.h \
     ../src/hyprctl.h \
     ../src/localipc.h \
+    ../src/sequenceloop.h \
     ../src/settings.h \
     ../src/soberfocus.h \
     ../src/uinputwrite.h
@@ -31,6 +32,7 @@ SOURCES += \
     ../src/globalhotkeys.cpp \
     ../src/hotkey.cpp \
     ../src/localipc.cpp \
+    ../src/sequenceloop.cpp \
     ../src/settings.cpp \
     ../src/soberfocus.cpp \
     ../src/uinputwrite.cpp
