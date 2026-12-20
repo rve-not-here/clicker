@@ -33,6 +33,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString clickTarget READ clickTarget NOTIFY clickTargetChanged)
     Q_PROPERTY(QString activeProfile READ activeProfile NOTIFY profilesChanged)
     Q_PROPERTY(QVariantList profiles READ profiles NOTIFY profilesChanged)
+    Q_PROPERTY(QString startStopShortcut READ startStopShortcut NOTIFY startStopChanged)
+    Q_PROPERTY(bool startStopEnabled READ startStopEnabled NOTIFY startStopChanged)
+    Q_PROPERTY(bool startStopSupported READ startStopSupported CONSTANT)
     Q_PROPERTY(QString emergencyStopShortcut READ emergencyStopShortcut NOTIFY emergencyStopChanged)
     Q_PROPERTY(bool emergencyStopEnabled READ emergencyStopEnabled NOTIFY emergencyStopChanged)
     Q_PROPERTY(bool emergencyStopSupported READ emergencyStopSupported CONSTANT)
@@ -45,7 +48,6 @@ class Backend : public QObject {
     Q_PROPERTY(qint64 clicks READ clicks NOTIFY clicksChanged)
 
     Q_PROPERTY(QVariantList bindings READ bindings NOTIFY bindingsChanged)
-    Q_PROPERTY(bool singleKeyBinding READ singleKeyBinding NOTIFY bindingsChanged)
     Q_PROPERTY(bool spaceKeyBound READ spaceKeyBound NOTIFY bindingsChanged)
     Q_PROPERTY(bool quitKeyBound READ quitKeyBound NOTIFY bindingsChanged)
     Q_PROPERTY(bool hotkeysSupported READ hotkeysSupported CONSTANT)
@@ -88,6 +90,9 @@ public:
     QString clickTarget() const { return m_settings.clickTarget; }
     QString activeProfile() const { return m_settings.activeProfile; }
     QVariantList profiles() const;
+    QString startStopShortcut() const;
+    bool startStopEnabled() const { return m_settings.startStopEnabled; }
+    bool startStopSupported() const;
     QString emergencyStopShortcut() const;
     bool emergencyStopEnabled() const { return m_settings.emergencyStopEnabled; }
     bool emergencyStopSupported() const;
@@ -100,7 +105,6 @@ public:
     qint64 clicks() const { return m_clicks; }
 
     QVariantList bindings() const;
-    bool singleKeyBinding() const;
     bool spaceKeyBound() const;
     bool quitKeyBound() const;
     bool hotkeysSupported() const;
@@ -138,6 +142,9 @@ public:
     Q_INVOKABLE bool duplicateProfile(const QString &name);
     Q_INVOKABLE bool deleteProfile(const QString &name);
     Q_INVOKABLE bool selectProfile(const QString &name);
+    Q_INVOKABLE bool setStartStopKey(int key);
+    Q_INVOKABLE void setStartStopEnabled(bool enabled);
+    Q_INVOKABLE void resetStartStopKey();
     Q_INVOKABLE bool setEmergencyStopKey(int key);
     Q_INVOKABLE void setEmergencyStopEnabled(bool enabled);
     Q_INVOKABLE void resetEmergencyStopKey();
@@ -169,6 +176,7 @@ signals:
     void positionChanged();
     void clickTargetChanged();
     void profilesChanged();
+    void startStopChanged();
     void emergencyStopChanged();
     void modeChanged();
     void runningChanged();
@@ -210,11 +218,11 @@ private:
     void setError(const QString &text);
     void setFeedback(const QString &text);
 
-    bool runHypr(const QStringList &arguments, QByteArray *output = nullptr, QString *error = nullptr);
     bool moveCursorToPosition();
 
     Settings m_settings;
     QString m_configPath;
+    QString m_hyprctl;
     std::unique_ptr<ClickSink> m_ownedSink;
     ClickSink *m_sink = nullptr;
     std::unique_ptr<ClickLoop> m_loop;
@@ -227,6 +235,7 @@ private:
     std::atomic<bool> *m_focusFlag = nullptr;
 
     std::unique_ptr<GlobalHotkeys> m_hotkeyService;
+    std::unique_ptr<GlobalHotkeys> m_startStopHotkeyService;
     std::unique_ptr<GlobalHotkeys> m_emergencyHotkeyService;
     bool m_globalHotkeysEnabled = true;
 

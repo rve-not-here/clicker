@@ -47,7 +47,6 @@ private:
     bool bindHyprland(const QList<Hotkey::Key> &keys, QString *error);
     bool unbindHyprland(const QList<Hotkey::Key> &keys, QString *error);
     void watchHyprland();
-    bool runHypr(const QStringList &arguments, QByteArray *output = nullptr, QString *error = nullptr);
 
     Environment m_environment = Environment::Unsupported;
     QString m_hyprctl;

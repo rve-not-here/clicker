@@ -10,6 +10,8 @@
 #include <QSet>
 #include <QStandardPaths>
 
+#include <algorithm>
+
 QString Settings::defaultPath() {
     const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     return directory + "/config.json";
@@ -43,20 +45,38 @@ Settings Settings::load(const QString &path) {
             profiles.insert(QStringLiteral("Default"), settings.toJson());
         const QString wanted = root.value("activeProfile").toString();
         const QString active = profiles.contains(wanted) ? wanted : profiles.firstKey();
+        const Hotkey::Key startStop = settings.startStop;
+        const bool startStopEnabled = settings.startStopEnabled;
         const Hotkey::Key emergency = settings.emergencyStop;
         const bool emergencyEnabled = settings.emergencyStopEnabled;
         settings = fromJson(profiles.value(active));
         settings.profiles = profiles;
         settings.activeProfile = active;
+        settings.startStop = startStop;
+        settings.startStopEnabled = startStopEnabled;
         settings.emergencyStop = emergency;
         settings.emergencyStopEnabled = emergencyEnabled;
     } else {
         settings.activeProfile = QStringLiteral("Default");
         settings.profiles.insert(settings.activeProfile, settings.toJson());
     }
-    settings.emergencyStop = Hotkey::Key{0u, root.value("emergencyStopKey").toString(QStringLiteral("F12"))};
+    settings.startStop = Hotkey::Key{root.value("startStopKey").toString(QStringLiteral("F11"))};
+    if (!settings.startStop.valid())
+        settings.startStop = Hotkey::Key{QStringLiteral("F11")};
+    bool startStopEnabledDefault = true;
+    if (!root.contains("startStopKey")) {
+        const QString emergencyKey = root.value("emergencyStopKey").toString(QStringLiteral("F12"));
+        const auto conflictsWithDefault = [](const Hotkey::Key &key) {
+            return key.valid() && key.key.compare(QStringLiteral("F11"), Qt::CaseInsensitive) == 0;
+        };
+        startStopEnabledDefault = emergencyKey.compare(QStringLiteral("F11"), Qt::CaseInsensitive) != 0 &&
+                                  !std::any_of(settings.hotkeys.cbegin(), settings.hotkeys.cend(), conflictsWithDefault) &&
+                                  !std::any_of(settings.autoKeys.cbegin(), settings.autoKeys.cend(), conflictsWithDefault);
+    }
+    settings.startStopEnabled = root.value("startStopEnabled").toBool(startStopEnabledDefault);
+    settings.emergencyStop = Hotkey::Key{root.value("emergencyStopKey").toString(QStringLiteral("F12"))};
     if (!settings.emergencyStop.valid())
-        settings.emergencyStop = Hotkey::Key{0u, QStringLiteral("F12")};
+        settings.emergencyStop = Hotkey::Key{QStringLiteral("F12")};
     settings.emergencyStopEnabled = root.value("emergencyStopEnabled").toBool(true);
     return settings;
 }
@@ -100,7 +120,7 @@ Settings Settings::fromJson(const QJsonObject &object) {
             const QJsonObject hotkey = value.toObject();
             // Custom bindings are single keys now. Older configs may carry a
             // modifier mask; keep the key and drop the modifiers.
-            const Hotkey::Key key{0u, hotkey.value("key").toString()};
+            const Hotkey::Key key{hotkey.value("key").toString()};
             if (key.valid()) {
                 const QString id = key.key.toLower();
                 if (seen.contains(id))
@@ -112,7 +132,7 @@ Settings Settings::fromJson(const QJsonObject &object) {
     } else if (object.contains("hotkey")) {
         settings.hotkeys.clear();
         const QJsonObject hotkey = object.value("hotkey").toObject();
-        const Hotkey::Key key{0u, hotkey.value("key").toString()};
+        const Hotkey::Key key{hotkey.value("key").toString()};
         if (key.valid())
             settings.hotkeys.append(key);
     }
@@ -125,7 +145,7 @@ Settings Settings::fromJson(const QJsonObject &object) {
             if (settings.autoKeys.size() >= 3)
                 break;
             const QJsonObject keyObject = value.toObject();
-            const Hotkey::Key key{0u, keyObject.value("key").toString()};
+            const Hotkey::Key key{keyObject.value("key").toString()};
             if (key.valid()) {
                 const QString id = key.key.toLower();
                 if (seen.contains(id))
@@ -154,7 +174,6 @@ QJsonObject Settings::toJson() const {
     QJsonArray hotkeyArray;
     for (const Hotkey::Key &key : hotkeys) {
         QJsonObject hotkeyObject;
-        hotkeyObject.insert("mods", static_cast<int>(key.mods));
         hotkeyObject.insert("key", key.key);
         hotkeyArray.append(hotkeyObject);
     }
@@ -186,6 +205,8 @@ bool Settings::save(const QString &path, QString *error) const {
     storedProfiles.insert(activeProfile, toJson());
     object.insert("profiles", storedProfiles);
     object.insert("activeProfile", activeProfile);
+    object.insert("startStopKey", startStop.key);
+    object.insert("startStopEnabled", startStopEnabled);
     object.insert("emergencyStopKey", emergencyStop.key);
     object.insert("emergencyStopEnabled", emergencyStopEnabled);
 

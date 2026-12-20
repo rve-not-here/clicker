@@ -4,7 +4,10 @@
   "Dismiss": "Stäng",
   "Start": "Start",
   "Stop": "Stopp",
-  "%n clicks": { "one": "%n klick", "other": "%n klick" },
+  "%n clicks": {
+    "one": "%n klick",
+    "other": "%n klick"
+  },
   "Interval": "Intervall",
   "ms": "ms",
   "Random extra delay": "Slumpmässig extra fördröjning",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Globala snabbtangenter är pausade i autotangentläget.",
   "Auto Key %1": "Autotangent %1",
   "Press a single key to auto-press while Sober is focused.": "Tryck på en enda tangent som ska tryckas automatiskt medan Sober har fokus.",
-  "%n key presses": { "one": "%n tangenttryckning", "other": "%n tangenttryckningar" },
+  "%n key presses": {
+    "one": "%n tangenttryckning",
+    "other": "%n tangenttryckningar"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Använd Anpassade snabbtangenter för att lägga till upp till tre snabbtangenter som fungerar i alla program.",
   "Unavailable": "Inte tillgänglig",
   "Any of these shortcuts starts or stops clicking.": "Alla dessa snabbtangenter startar eller stoppar klickandet.",
@@ -74,5 +80,16 @@
   "Show this help": "Visa denna hjälp",
   "Esc": "Esc",
   "Close help": "Stäng hjälpen",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Klicka på fältet Snabbtangent för att binda en genväg som fungerar i alla program."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Klicka på fältet Snabbtangent för att binda en genväg som fungerar i alla program.",
+  "Start/Stop Shortcut": "Starta/stoppa-genväg",
+  "Set Start/Stop Key": "Ange starta/stoppa-tangent",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Växlar det valda läget från valfri app, även när Clicker är minimerat.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Egna genvägar pausas i Auto Key-läget; Starta/stoppa och Nödstopp fungerar fortfarande.",
+  "Press a single key to start or stop the selected mode from any app.": "Tryck på en tangent för att starta eller stoppa det valda läget från valfri app.",
+  "That key cannot be used as a Start/Stop shortcut.": "Den tangenten kan inte användas som starta/stoppa-genväg.",
+  "Start/Stop shortcut conflicts with another key binding.": "Starta/stoppa-genvägen krockar med en annan tangentbindning.",
+  "Start/Stop shortcut registration failed: %1": "Det gick inte att registrera starta/stoppa-genvägen: %1",
+  "Start/Stop shortcut saved.": "Starta/stoppa-genvägen har sparats.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Nödstoppstangenten krockar med starta/stoppa-genvägen.",
+  "That key is reserved for the Start/Stop shortcut.": "Den tangenten är reserverad för starta/stoppa-genvägen."
 }

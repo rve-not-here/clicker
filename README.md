@@ -15,6 +15,9 @@ Key only types while Sober/Roblox is focused.
   per interval, in order, only while Sober/Roblox is focused.
 - Up to three bindable single-key global shortcuts for Auto Clicker. Each key
   is grabbed globally, so it takes over that key while Clicker is running.
+- A separate **Start/Stop** global shortcut (F11 by default) toggles the
+  selected mode from any app, including while the window is minimized.
+  **Emergency Stop** remains a separate stop-all shortcut.
 - A compact floating window, centered instead of tiled on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
@@ -102,6 +105,10 @@ limit or leave it unlimited. **Delay** adds a countdown before the first click;
 the window shows the remaining seconds, and **Cancel** (or **Space**) stops
 the countdown.
 
+The **Start/Stop Shortcut** defaults to **F11** and toggles the selected mode,
+even when Clicker is minimized. It can be rebound or disabled independently of
+**Emergency Stop**, which always stops both modes.
+
 **Custom Key Bindings** manages up to three single-key global shortcuts that
 start or stop Auto Clicker. The default is **F9**. Click **Set Key** and press
 one key; no modifiers are required or recorded. **Esc** cancels capture, and
@@ -123,8 +130,8 @@ configured key per interval, cycling through the list in order.
 
 Auto Key only runs while the **Sober/Roblox** window is focused. If focus moves
 to any other window, key presses stop immediately and the status changes to
-**Waiting for Sober**. The global shortcuts from Auto Clicker are paused in
-Auto Key mode, so the configured keys are not grabbed across the desktop.
+**Waiting for Sober**. The custom Auto Clicker shortcuts are paused in Auto Key
+mode; the separate Start/Stop and Emergency Stop shortcuts remain available.
 Auto Key never grabs mouse buttons or performs invasive input monitoring.
 
 Fixed position moves the pointer to the saved spot before clicking and keeps it
@@ -188,8 +195,9 @@ there is none.
 
 - Wayland does not let ordinary applications click, so Clicker writes to
   `/dev/uinput`, the kernel's input injection interface. Nothing runs as root.
-- Auto Clicker's global shortcuts use Hyprland's runtime bindings on Wayland
-  and XGrabKey on X11. They are paused automatically in Auto Key mode. Other
+- Auto Clicker's custom global shortcuts use Hyprland's runtime bindings on Wayland
+  and XGrabKey on X11. They are paused automatically in Auto Key mode. The
+  separate Start/Stop and Emergency Stop shortcuts remain active. Other
   Wayland compositors are reported as unavailable rather than pretending a
   shortcut works; bind `clicker --toggle` in the desktop's shortcut settings.
   Fixed position remains Hyprland-only.

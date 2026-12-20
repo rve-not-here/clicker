@@ -4,7 +4,10 @@
   "Dismiss": "Ausblenden",
   "Start": "Start",
   "Stop": "Stopp",
-  "%n clicks": { "one": "%n Klick", "other": "%n Klicks" },
+  "%n clicks": {
+    "one": "%n Klick",
+    "other": "%n Klicks"
+  },
   "Interval": "Intervall",
   "ms": "ms",
   "Random extra delay": "Zufällige Zusatzverzögerung",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Globale Tastenkürzel sind im Auto-Taste-Modus pausiert.",
   "Auto Key %1": "Auto-Taste %1",
   "Press a single key to auto-press while Sober is focused.": "Drücken Sie eine einzelne Taste, die automatisch gedrückt wird, während Sober fokussiert ist.",
-  "%n key presses": { "one": "%n Tastendruck", "other": "%n Tastendrücke" },
+  "%n key presses": {
+    "one": "%n Tastendruck",
+    "other": "%n Tastendrücke"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Verwenden Sie Eigene Tastenkürzel, um bis zu drei Kürzel hinzuzufügen, die in jeder App funktionieren.",
   "Unavailable": "Nicht verfügbar",
   "Any of these shortcuts starts or stops clicking.": "Jedes dieser Kürzel startet oder stoppt das Klicken.",
@@ -74,5 +80,16 @@
   "Show this help": "Diese Hilfe anzeigen",
   "Esc": "Esc",
   "Close help": "Hilfe schließen",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Klicken Sie auf das Tastenkürzel-Feld, um ein Kürzel zu binden, das in jeder App funktioniert."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Klicken Sie auf das Tastenkürzel-Feld, um ein Kürzel zu binden, das in jeder App funktioniert.",
+  "Start/Stop Shortcut": "Start/Stopp-Tastenkürzel",
+  "Set Start/Stop Key": "Start/Stopp-Taste festlegen",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Schaltet den ausgewählten Modus in jeder App um, auch wenn Clicker minimiert ist.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Eigene Tastenkürzel sind im Auto-Taste-Modus pausiert; Start/Stopp und Not-Aus funktionieren weiterhin.",
+  "Press a single key to start or stop the selected mode from any app.": "Drücken Sie eine einzelne Taste, um den ausgewählten Modus in jeder App zu starten oder zu stoppen.",
+  "That key cannot be used as a Start/Stop shortcut.": "Diese Taste kann nicht als Start/Stopp-Kürzel verwendet werden.",
+  "Start/Stop shortcut conflicts with another key binding.": "Das Start/Stopp-Kürzel steht in Konflikt mit einer anderen Tastenbelegung.",
+  "Start/Stop shortcut registration failed: %1": "Start/Stopp-Kürzel konnte nicht registriert werden: %1",
+  "Start/Stop shortcut saved.": "Start/Stopp-Kürzel gespeichert.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Die Not-Aus-Taste steht in Konflikt mit dem Start/Stopp-Kürzel.",
+  "That key is reserved for the Start/Stop shortcut.": "Diese Taste ist für das Start/Stopp-Kürzel reserviert."
 }

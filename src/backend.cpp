@@ -1,10 +1,10 @@
 #include "backend.h"
+#include "hyprctl.h"
 
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonParseError>
-#include <QProcess>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -97,9 +97,10 @@ Backend::Backend(const Options &options, QObject *parent)
         }
     });
 
+    m_hyprctl = QStandardPaths::findExecutable(QStringLiteral("hyprctl"));
     m_hyprAvailable = m_globalHotkeysEnabled &&
                       !qEnvironmentVariableIsEmpty("HYPRLAND_INSTANCE_SIGNATURE") &&
-                      !QStandardPaths::findExecutable("hyprctl").isEmpty();
+                      !m_hyprctl.isEmpty();
 
     if (m_globalHotkeysEnabled) {
         m_hotkeyService = std::make_unique<GlobalHotkeys>(this);
@@ -108,6 +109,23 @@ Backend::Backend(const Options &options, QObject *parent)
         QString hotkeyError;
         if (!applyHotkeys(m_settings.hotkeys, &hotkeyError))
             setError(hotkeyError);
+
+        m_startStopHotkeyService = std::make_unique<GlobalHotkeys>(
+            this, QStringLiteral("Clicker Start/Stop"), QStringList{QStringLiteral("--toggle")});
+        connect(m_startStopHotkeyService.get(), &GlobalHotkeys::triggered,
+                this, &Backend::toggle);
+        if (m_settings.startStopEnabled) {
+            QString startStopError;
+            const bool conflicts = std::any_of(m_settings.hotkeys.cbegin(), m_settings.hotkeys.cend(), [this](const Hotkey::Key &key) {
+                return key.valid() && key.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0;
+            }) || std::any_of(m_settings.autoKeys.cbegin(), m_settings.autoKeys.cend(), [this](const Hotkey::Key &key) {
+                return key.valid() && key.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0;
+            }) || m_settings.startStop.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0;
+            if (conflicts)
+                setError(tr("Start/Stop shortcut conflicts with another key binding."));
+            else if (!m_startStopHotkeyService->apply({m_settings.startStop}, &startStopError))
+                setError(tr("Start/Stop shortcut registration failed: %1").arg(startStopError));
+        }
 
         m_emergencyHotkeyService = std::make_unique<GlobalHotkeys>(
             this, QStringLiteral("Clicker Emergency Stop"),
@@ -120,7 +138,8 @@ Backend::Backend(const Options &options, QObject *parent)
                 return key.valid() && key.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0;
             }) || std::any_of(m_settings.autoKeys.cbegin(), m_settings.autoKeys.cend(), [this](const Hotkey::Key &key) {
                 return key.valid() && key.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0;
-            });
+            }) || (m_settings.startStopEnabled &&
+                   m_settings.startStop.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0);
             if (conflicts)
                 setError(tr("Emergency Stop shortcut conflicts with a custom key binding."));
             else if (!m_emergencyHotkeyService->apply({m_settings.emergencyStop}, &emergencyError))
@@ -171,12 +190,13 @@ Backend::~Backend() {
     if (m_keyLoop)
         m_keyLoop->end();
     m_hotkeyService.reset();
+    m_startStopHotkeyService.reset();
     m_emergencyHotkeyService.reset();
 
     if (m_windowRuleAdded && m_hyprAvailable) {
         const QString disable = QStringLiteral(
             "hl.window_rule({ name = \"clicker-window\", enabled = false })");
-        runHypr({"eval", disable});
+        Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), disable});
     }
 }
 
@@ -190,7 +210,7 @@ void Backend::prepareFloatingWindow() {
     const QString code = QStringLiteral(
         "hl.window_rule({ name = \"clicker-window\", enabled = true, "
         "match = { class = \"^clicker$\" }, float = true, center = true })");
-    m_windowRuleAdded = runHypr({"eval", code});
+    m_windowRuleAdded = Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), code});
 }
 
 void Backend::resizeFloatingWindow(int width, int height) {
@@ -200,7 +220,7 @@ void Backend::resizeFloatingWindow(int width, int height) {
     const QString code = QStringLiteral(
         "hl.dispatch(hl.dsp.window.resize({ x = %1, y = %2, relative = false, "
         "window = \"class:clicker\" }))").arg(width).arg(height);
-    runHypr({"eval", code});
+    Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), code});
 }
 
 bool Backend::save() {
@@ -239,18 +259,11 @@ QVariantList Backend::bindings() const {
     QVariantList list;
     for (const Hotkey::Key &key : m_settings.hotkeys) {
         QVariantMap item;
-        item.insert(QStringLiteral("label"), key.valid() ? Hotkey::label(key) : QString());
+        item.insert(QStringLiteral("label"), key.valid() ? key.key : QString());
         item.insert(QStringLiteral("set"), key.valid());
         list.append(item);
     }
     return list;
-}
-
-bool Backend::singleKeyBinding() const {
-    for (const Hotkey::Key &key : m_settings.hotkeys)
-        if (key.single())
-            return true;
-    return false;
 }
 
 bool Backend::hasKey(const QString &name) const {
@@ -285,8 +298,16 @@ QVariantList Backend::profiles() const {
 }
 
 QString Backend::emergencyStopShortcut() const {
-    return m_settings.emergencyStop.valid() ? Hotkey::label(m_settings.emergencyStop)
+    return m_settings.emergencyStop.valid() ? m_settings.emergencyStop.key
                                              : tr("Not set");
+}
+
+QString Backend::startStopShortcut() const {
+    return m_settings.startStop.valid() ? m_settings.startStop.key : tr("Not set");
+}
+
+bool Backend::startStopSupported() const {
+    return m_startStopHotkeyService && m_startStopHotkeyService->available();
 }
 
 bool Backend::emergencyStopSupported() const {
@@ -369,12 +390,16 @@ bool Backend::deleteProfile(const QString &name) {
             if (candidate != name) { next = candidate; break; }
         m_settings.profiles.remove(name);
         const QMap<QString, QJsonObject> profiles = m_settings.profiles;
+        const Hotkey::Key startStop = m_settings.startStop;
+        const bool startStopEnabled = m_settings.startStopEnabled;
         const Hotkey::Key emergency = m_settings.emergencyStop;
         const bool emergencyEnabled = m_settings.emergencyStopEnabled;
         stopAll();
         m_settings = Settings::fromJson(profiles.value(next));
         m_settings.profiles = profiles;
         m_settings.activeProfile = next;
+        m_settings.startStop = startStop;
+        m_settings.startStopEnabled = startStopEnabled;
         m_settings.emergencyStop = emergency;
         m_settings.emergencyStopEnabled = emergencyEnabled;
         save();
@@ -401,11 +426,15 @@ bool Backend::selectProfile(const QString &name) {
     stopAll();
     m_settings.profiles.insert(m_settings.activeProfile, m_settings.toJson());
     const QMap<QString, QJsonObject> profiles = m_settings.profiles;
+    const Hotkey::Key startStop = m_settings.startStop;
+    const bool startStopEnabled = m_settings.startStopEnabled;
     const Hotkey::Key emergency = m_settings.emergencyStop;
     const bool emergencyEnabled = m_settings.emergencyStopEnabled;
     m_settings = Settings::fromJson(profiles.value(name));
     m_settings.profiles = profiles;
     m_settings.activeProfile = name;
+    m_settings.startStop = startStop;
+    m_settings.startStopEnabled = startStopEnabled;
     m_settings.emergencyStop = emergency;
     m_settings.emergencyStopEnabled = emergencyEnabled;
     save();
@@ -415,6 +444,70 @@ bool Backend::selectProfile(const QString &name) {
     emit keyIntervalChanged(); emit autoKeysChanged(); emit bindingsChanged(); emit profilesChanged();
     setFeedback(tr("Profile switched. Automation remains stopped."));
     return true;
+}
+
+bool Backend::setStartStopKey(int key) {
+    const Hotkey::Key candidate = Hotkey::fromQt(key);
+    if (!candidate.valid()) {
+        setError(tr("That key cannot be used as a Start/Stop shortcut."));
+        return false;
+    }
+    const auto matches = [&candidate](const Hotkey::Key &other) {
+        return other.valid() && other.key.compare(candidate.key, Qt::CaseInsensitive) == 0;
+    };
+    if (std::any_of(m_settings.hotkeys.cbegin(), m_settings.hotkeys.cend(), matches) ||
+        std::any_of(m_settings.autoKeys.cbegin(), m_settings.autoKeys.cend(), matches) ||
+        matches(m_settings.emergencyStop)) {
+        setError(tr("Start/Stop shortcut conflicts with another key binding."));
+        return false;
+    }
+    if (m_settings.startStop == candidate)
+        return true;
+    if (m_startStopHotkeyService && m_settings.startStopEnabled && !m_captureActive) {
+        QString error;
+        if (!m_startStopHotkeyService->apply({candidate}, &error)) {
+            setError(tr("Start/Stop shortcut registration failed: %1").arg(error));
+            return false;
+        }
+    }
+    m_settings.startStop = candidate;
+    save();
+    clearError();
+    emit startStopChanged();
+    setFeedback(tr("Start/Stop shortcut saved."));
+    return true;
+}
+
+void Backend::setStartStopEnabled(bool enabled) {
+    if (enabled == m_settings.startStopEnabled)
+        return;
+    if (enabled) {
+        const auto matches = [this](const Hotkey::Key &key) {
+            return key.valid() && key.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0;
+        };
+        if (std::any_of(m_settings.hotkeys.cbegin(), m_settings.hotkeys.cend(), matches) ||
+            std::any_of(m_settings.autoKeys.cbegin(), m_settings.autoKeys.cend(), matches) ||
+            matches(m_settings.emergencyStop)) {
+            setError(tr("Start/Stop shortcut conflicts with another key binding."));
+            return;
+        }
+    }
+    if (m_startStopHotkeyService && !m_captureActive) {
+        QString error;
+        if (enabled && !m_startStopHotkeyService->apply({m_settings.startStop}, &error)) {
+            setError(tr("Start/Stop shortcut registration failed: %1").arg(error));
+            return;
+        }
+        if (!enabled)
+            m_startStopHotkeyService->clear();
+    }
+    m_settings.startStopEnabled = enabled;
+    save();
+    emit startStopChanged();
+}
+
+void Backend::resetStartStopKey() {
+    setStartStopKey(Qt::Key_F11);
 }
 
 bool Backend::setEmergencyStopKey(int key) {
@@ -433,9 +526,13 @@ bool Backend::setEmergencyStopKey(int key) {
             setError(tr("The emergency key conflicts with an Auto Key."));
             return false;
         }
+    if (m_settings.startStop.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("The Emergency Stop key conflicts with the Start/Stop shortcut."));
+        return false;
+    }
     if (m_settings.emergencyStop == candidate)
         return true;
-    if (m_emergencyHotkeyService && m_settings.emergencyStopEnabled) {
+    if (m_emergencyHotkeyService && m_settings.emergencyStopEnabled && !m_captureActive) {
         QString error;
         if (!m_emergencyHotkeyService->apply({candidate}, &error)) {
             setError(tr("Emergency Stop shortcut registration failed: %1").arg(error));
@@ -453,7 +550,7 @@ bool Backend::setEmergencyStopKey(int key) {
 void Backend::setEmergencyStopEnabled(bool enabled) {
     if (enabled == m_settings.emergencyStopEnabled)
         return;
-    if (m_emergencyHotkeyService) {
+    if (m_emergencyHotkeyService && !m_captureActive) {
         QString error;
         if (enabled && !m_emergencyHotkeyService->apply({m_settings.emergencyStop}, &error)) {
             setError(tr("Emergency Stop shortcut registration failed: %1").arg(error));
@@ -490,16 +587,31 @@ bool Backend::applyHotkeys(const QList<Hotkey::Key> &keys, QString *error) {
 }
 
 void Backend::syncGlobalHotkeys() {
-    if (!m_hotkeyService)
-        return;
-
-    QString error;
-    if (m_mode == Mode::Clicker && !m_captureActive)
-        applyHotkeys(m_settings.hotkeys, &error);
-    else
-        applyHotkeys({}, &error);
-    if (!error.isEmpty())
-        setError(error);
+    if (m_hotkeyService) {
+        QString error;
+        if (m_mode == Mode::Clicker && !m_captureActive)
+            applyHotkeys(m_settings.hotkeys, &error);
+        else
+            applyHotkeys({}, &error);
+        if (!error.isEmpty())
+            setError(error);
+    }
+    if (m_startStopHotkeyService) {
+        QString error;
+        const QList<Hotkey::Key> keys = m_settings.startStopEnabled && !m_captureActive
+                                            ? QList<Hotkey::Key>{m_settings.startStop}
+                                            : QList<Hotkey::Key>{};
+        if (!m_startStopHotkeyService->apply(keys, &error))
+            setError(tr("Start/Stop shortcut registration failed: %1").arg(error));
+    }
+    if (m_emergencyHotkeyService) {
+        QString error;
+        const QList<Hotkey::Key> keys = m_settings.emergencyStopEnabled && !m_captureActive
+                                            ? QList<Hotkey::Key>{m_settings.emergencyStop}
+                                            : QList<Hotkey::Key>{};
+        if (!m_emergencyHotkeyService->apply(keys, &error))
+            setError(tr("Emergency Stop shortcut registration failed: %1").arg(error));
+    }
 }
 
 void Backend::beginRun(int interval, int jitter, MouseButton button, bool doubleClick, int limit) {
@@ -643,7 +755,7 @@ void Backend::startAutoKey() {
             continue;
         const int code = Hotkey::linuxKeyCode(key.key);
         if (code == 0) {
-            setError(tr("%1 cannot be pressed by Auto Key.").arg(Hotkey::label(key)));
+            setError(tr("%1 cannot be pressed by Auto Key.").arg(key.key));
             return;
         }
         codes.append(code);
@@ -818,7 +930,7 @@ bool Backend::moveCursorToPosition() {
                              .arg(m_settings.x)
                              .arg(m_settings.y);
     QString error;
-    if (!runHypr({"dispatch", code}, nullptr, &error)) {
+    if (!Hyprctl::run(m_hyprctl, {QStringLiteral("dispatch"), code}, nullptr, &error)) {
         setError(tr("Could not move the cursor: %1").arg(error));
         return false;
     }
@@ -834,7 +946,7 @@ void Backend::captureCursor() {
 
     QByteArray output;
     QString error;
-    if (!runHypr({"cursorpos"}, &output, &error)) {
+    if (!Hyprctl::run(m_hyprctl, {QStringLiteral("cursorpos")}, &output, &error)) {
         setError(tr("Could not read the cursor position: %1").arg(error));
         return;
     }
@@ -853,33 +965,6 @@ void Backend::captureCursor() {
     save();
     emit positionChanged();
     clearError();
-}
-
-bool Backend::runHypr(const QStringList &arguments, QByteArray *output, QString *error) {
-    QProcess process;
-    process.start(QStringLiteral("hyprctl"), arguments);
-    if (!process.waitForStarted(1000)) {
-        if (error)
-            *error = tr("hyprctl is not available.");
-        return false;
-    }
-    if (!process.waitForFinished(2000)) {
-        process.kill();
-        process.waitForFinished(200);
-        if (error)
-            *error = tr("hyprctl timed out.");
-        return false;
-    }
-    if (output)
-        *output = process.readAllStandardOutput();
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        if (error) {
-            const QString text = QString::fromUtf8(process.readAllStandardError()).trimmed();
-            *error = text.isEmpty() ? tr("hyprctl failed.") : text;
-        }
-        return false;
-    }
-    return true;
 }
 
 int Backend::addBinding() {
@@ -927,12 +1012,16 @@ bool Backend::setBindingKey(int index, int key) {
         setError(tr("That key is reserved for Emergency Stop."));
         return false;
     }
+    if (candidate.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for the Start/Stop shortcut."));
+        return false;
+    }
     for (int i = 0; i < m_settings.hotkeys.size(); ++i) {
         if (i == index)
             continue;
         const Hotkey::Key &other = m_settings.hotkeys[i];
         if (other.valid() && other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
-            setError(tr("%1 is already used by another binding.").arg(Hotkey::label(candidate)));
+        setError(tr("%1 is already used by another binding.").arg(candidate.key));
             return false;
         }
     }
@@ -958,7 +1047,7 @@ QVariantList Backend::autoKeys() const {
     QVariantList list;
     for (const Hotkey::Key &key : m_settings.autoKeys) {
         QVariantMap item;
-        item.insert(QStringLiteral("label"), key.valid() ? Hotkey::label(key) : QString());
+        item.insert(QStringLiteral("label"), key.valid() ? key.key : QString());
         item.insert(QStringLiteral("set"), key.valid());
         list.append(item);
     }
@@ -1010,11 +1099,15 @@ bool Backend::setAutoKey(int index, int key) {
         return false;
     }
     if (Hotkey::linuxKeyCode(candidate.key) == 0) {
-        setError(tr("%1 cannot be pressed by Auto Key.").arg(Hotkey::label(candidate)));
+        setError(tr("%1 cannot be pressed by Auto Key.").arg(candidate.key));
         return false;
     }
     if (candidate.key.compare(m_settings.emergencyStop.key, Qt::CaseInsensitive) == 0) {
         setError(tr("That key is reserved for Emergency Stop."));
+        return false;
+    }
+    if (candidate.key.compare(m_settings.startStop.key, Qt::CaseInsensitive) == 0) {
+        setError(tr("That key is reserved for the Start/Stop shortcut."));
         return false;
     }
     for (int i = 0; i < m_settings.autoKeys.size(); ++i) {
@@ -1022,7 +1115,7 @@ bool Backend::setAutoKey(int index, int key) {
             continue;
         const Hotkey::Key &other = m_settings.autoKeys[i];
         if (other.valid() && other.key.compare(candidate.key, Qt::CaseInsensitive) == 0) {
-            setError(tr("%1 is already used by another Auto Key.").arg(Hotkey::label(candidate)));
+            setError(tr("%1 is already used by another Auto Key.").arg(candidate.key));
             return false;
         }
     }
@@ -1048,6 +1141,10 @@ void Backend::beginKeyCapture() {
     QString error;
     if (!applyHotkeys({}, &error))
         setError(error);
+    if (m_startStopHotkeyService)
+        m_startStopHotkeyService->clear();
+    if (m_emergencyHotkeyService)
+        m_emergencyHotkeyService->clear();
 }
 
 void Backend::endKeyCapture() {

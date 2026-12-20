@@ -4,7 +4,10 @@
   "Dismiss": "Dispensar",
   "Start": "Iniciar",
   "Stop": "Parar",
-  "%n clicks": { "one": "%n clique", "other": "%n cliques" },
+  "%n clicks": {
+    "one": "%n clique",
+    "other": "%n cliques"
+  },
   "Interval": "Intervalo",
   "ms": "ms",
   "Random extra delay": "Atraso extra aleatório",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Os atalhos globais ficam pausados no modo Auto tecla.",
   "Auto Key %1": "Auto tecla %1",
   "Press a single key to auto-press while Sober is focused.": "Pressione uma única tecla para ser pressionada automaticamente enquanto o Sober estiver em foco.",
-  "%n key presses": { "one": "%n pressionamento de tecla", "other": "%n pressionamentos de tecla" },
+  "%n key presses": {
+    "one": "%n pressionamento de tecla",
+    "other": "%n pressionamentos de tecla"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Use Atalhos personalizados para adicionar até três atalhos que funcionem em qualquer aplicativo.",
   "Unavailable": "Indisponível",
   "Any of these shortcuts starts or stops clicking.": "Qualquer um desses atalhos inicia ou para os cliques.",
@@ -74,5 +80,16 @@
   "Show this help": "Mostrar esta ajuda",
   "Esc": "Esc",
   "Close help": "Fechar a ajuda",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Clique no campo Atalho para vincular um atalho que funciona em qualquer aplicativo."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Clique no campo Atalho para vincular um atalho que funciona em qualquer aplicativo.",
+  "Start/Stop Shortcut": "Atalho Iniciar/Parar",
+  "Set Start/Stop Key": "Definir tecla Iniciar/Parar",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Alterna o modo selecionado em qualquer aplicativo, mesmo quando o Clicker está minimizado.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Os atalhos personalizados ficam pausados no modo Auto tecla; Iniciar/Parar e Parada de emergência continuam funcionando.",
+  "Press a single key to start or stop the selected mode from any app.": "Pressione uma única tecla para iniciar ou parar o modo selecionado em qualquer aplicativo.",
+  "That key cannot be used as a Start/Stop shortcut.": "Essa tecla não pode ser usada como atalho de Iniciar/Parar.",
+  "Start/Stop shortcut conflicts with another key binding.": "O atalho de Iniciar/Parar conflita com outra tecla configurada.",
+  "Start/Stop shortcut registration failed: %1": "Falha ao registrar o atalho de Iniciar/Parar: %1",
+  "Start/Stop shortcut saved.": "Atalho de Iniciar/Parar salvo.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "A tecla de Parada de emergência conflita com o atalho de Iniciar/Parar.",
+  "That key is reserved for the Start/Stop shortcut.": "Essa tecla está reservada para o atalho de Iniciar/Parar."
 }

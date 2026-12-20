@@ -4,7 +4,10 @@
   "Dismiss": "Luk",
   "Start": "Start",
   "Stop": "Stop",
-  "%n clicks": { "one": "%n klik", "other": "%n klik" },
+  "%n clicks": {
+    "one": "%n klik",
+    "other": "%n klik"
+  },
   "Interval": "Interval",
   "ms": "ms",
   "Random extra delay": "Tilfældig ekstra forsinkelse",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Globale genveje er sat på pause i Auto-tast-tilstand.",
   "Auto Key %1": "Auto-tast %1",
   "Press a single key to auto-press while Sober is focused.": "Tryk på en enkelt tast, der skal trykkes automatisk, mens Sober har fokus.",
-  "%n key presses": { "one": "%n tastetryk", "other": "%n tastetryk" },
+  "%n key presses": {
+    "one": "%n tastetryk",
+    "other": "%n tastetryk"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Brug Tilpassede tastaturgenveje til at tilføje op til tre genveje, der virker fra alle programmer.",
   "Unavailable": "Utilgængelig",
   "Any of these shortcuts starts or stops clicking.": "Enhver af disse genveje starter eller stopper klik.",
@@ -74,5 +80,16 @@
   "Show this help": "Vis denne hjælp",
   "Esc": "Esc",
   "Close help": "Luk hjælpen",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Klik på Genvej-feltet for at binde en genvej, der virker fra alle programmer."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Klik på Genvej-feltet for at binde en genvej, der virker fra alle programmer.",
+  "Start/Stop Shortcut": "Start/stop-genvej",
+  "Set Start/Stop Key": "Vælg start/stop-tast",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Skifter den valgte tilstand fra alle programmer, også når Clicker er minimeret.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Brugerdefinerede genveje er sat på pause i Auto Key-tilstand; Start/Stop og Nødstop virker stadig.",
+  "Press a single key to start or stop the selected mode from any app.": "Tryk på en enkelt tast for at starte eller stoppe den valgte tilstand fra alle programmer.",
+  "That key cannot be used as a Start/Stop shortcut.": "Tasten kan ikke bruges som start/stop-genvej.",
+  "Start/Stop shortcut conflicts with another key binding.": "Start/stop-genvejen er i konflikt med en anden tastetilknytning.",
+  "Start/Stop shortcut registration failed: %1": "Registrering af start/stop-genvejen mislykkedes: %1",
+  "Start/Stop shortcut saved.": "Start/stop-genvejen er gemt.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Nødstoptasten er i konflikt med start/stop-genvejen.",
+  "That key is reserved for the Start/Stop shortcut.": "Tasten er reserveret til start/stop-genvejen."
 }

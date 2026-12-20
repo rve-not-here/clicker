@@ -107,25 +107,6 @@ Hotkey::Key Hotkey::fromQt(int key) {
     return result;
 }
 
-QString Hotkey::hyprKeys(const Key &key) {
-    QStringList parts;
-    if (key.mods & Super)
-        parts << QStringLiteral("SUPER");
-    if (key.mods & Ctrl)
-        parts << QStringLiteral("CTRL");
-    if (key.mods & Alt)
-        parts << QStringLiteral("ALT");
-    if (key.mods & Shift)
-        parts << QStringLiteral("SHIFT");
-    if (!key.key.isEmpty())
-        parts << key.key;
-    return parts.join(QStringLiteral(" + "));
-}
-
-QString Hotkey::label(const Key &key) {
-    return key.key;
-}
-
 namespace {
 
 const int letterLinuxKeyCodes[26] = {
@@ -252,11 +233,11 @@ QString Hotkey::bindCode(const Key &key, const QString &executable, const QStrin
     // repeating=false is what stops a held key from firing the action again.
     return QStringLiteral("hl.bind(%1, hl.dsp.exec_cmd(%2), "
                           "{description = %3, repeating = false})")
-        .arg(luaString(hyprKeys(key)), luaString(command), luaString(description));
+        .arg(luaString(key.key), luaString(command), luaString(description));
 }
 
 QString Hotkey::unbindCode(const Key &key) {
-    return QStringLiteral("hl.unbind(%1)").arg(luaString(hyprKeys(key)));
+    return QStringLiteral("hl.unbind(%1)").arg(luaString(key.key));
 }
 
 QString Hotkey::conflict(const QByteArray &bindsJson, const Key &key) {
@@ -267,7 +248,7 @@ QString Hotkey::conflict(const QByteArray &bindsJson, const Key &key) {
             continue;
         if (!object.value("submap").toString().isEmpty())
             continue;
-        if (object.value("modmask").toInt() != static_cast<int>(key.mods))
+        if (object.value("modmask").toInt() != 0)
             continue;
         if (object.value("key").toString().compare(key.key, Qt::CaseInsensitive) != 0)
             continue;
@@ -290,7 +271,7 @@ bool Hotkey::hasBind(const QByteArray &bindsJson, const Key &key, const QString 
     const QJsonArray binds = QJsonDocument::fromJson(bindsJson).array();
     for (const auto &value : binds) {
         const QJsonObject object = value.toObject();
-        if (object.value("modmask").toInt() != static_cast<int>(key.mods))
+        if (object.value("modmask").toInt() != 0)
             continue;
         if (object.value("key").toString().compare(key.key, Qt::CaseInsensitive) != 0)
             continue;

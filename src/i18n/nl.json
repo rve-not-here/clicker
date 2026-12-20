@@ -4,7 +4,10 @@
   "Dismiss": "Sluiten",
   "Start": "Start",
   "Stop": "Stop",
-  "%n clicks": { "one": "%n klik", "other": "%n klikken" },
+  "%n clicks": {
+    "one": "%n klik",
+    "other": "%n klikken"
+  },
   "Interval": "Interval",
   "ms": "ms",
   "Random extra delay": "Willekeurige extra vertraging",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Globale sneltoetsen zijn gepauzeerd in de Auto-toets-modus.",
   "Auto Key %1": "Auto-toets %1",
   "Press a single key to auto-press while Sober is focused.": "Druk op één toets om automatisch in te drukken terwijl Sober focus heeft.",
-  "%n key presses": { "one": "%n toetsaanslag", "other": "%n toetsaanslagen" },
+  "%n key presses": {
+    "one": "%n toetsaanslag",
+    "other": "%n toetsaanslagen"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Gebruik Aangepaste sneltoetsen om maximaal drie sneltoetsen toe te voegen die in elke app werken.",
   "Unavailable": "Niet beschikbaar",
   "Any of these shortcuts starts or stops clicking.": "Elk van deze sneltoetsen start of stopt het klikken.",
@@ -74,5 +80,16 @@
   "Show this help": "Deze hulp tonen",
   "Esc": "Esc",
   "Close help": "Hulp sluiten",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Klik op het veld Sneltoets om een sneltoets te koppelen die in elke app werkt."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Klik op het veld Sneltoets om een sneltoets te koppelen die in elke app werkt.",
+  "Start/Stop Shortcut": "Start/stop-sneltoets",
+  "Set Start/Stop Key": "Start/stop-toets instellen",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Schakelt de geselecteerde modus vanuit elke app, ook wanneer Clicker is geminimaliseerd.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Aangepaste sneltoetsen zijn gepauzeerd in Auto Key-modus; Start/Stop en Noodstop blijven werken.",
+  "Press a single key to start or stop the selected mode from any app.": "Druk op één toets om de geselecteerde modus vanuit elke app te starten of stoppen.",
+  "That key cannot be used as a Start/Stop shortcut.": "Die toets kan niet als start/stop-sneltoets worden gebruikt.",
+  "Start/Stop shortcut conflicts with another key binding.": "De start/stop-sneltoets botst met een andere toetsbinding.",
+  "Start/Stop shortcut registration failed: %1": "Registreren van start/stop-sneltoets mislukt: %1",
+  "Start/Stop shortcut saved.": "Start/stop-sneltoets opgeslagen.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "De Noodstop-toets botst met de start/stop-sneltoets.",
+  "That key is reserved for the Start/Stop shortcut.": "Die toets is gereserveerd voor de start/stop-sneltoets."
 }

@@ -1,9 +1,9 @@
 #include "globalhotkeys.h"
+#include "hyprctl.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QHash>
-#include <QProcess>
 #include <QStandardPaths>
 
 #ifdef HAVE_X11
@@ -118,7 +118,7 @@ struct X11Hotkeys {
             if (symbol == NoSymbol)
                 continue;
             for (unsigned variant : lockVariants())
-                XUngrabKey(display, symbol, key.mods | variant, root);
+                XUngrabKey(display, symbol, variant, root);
         }
         XFlush(display);
         pressed.clear();
@@ -144,7 +144,7 @@ struct X11Hotkeys {
             // owner_events=False keeps delivery on the root grab even when the
             // focused window belongs to another X client.
             for (unsigned variant : lockVariants())
-                XGrabKey(display, symbol, key.mods | variant, root, False,
+                XGrabKey(display, symbol, variant, root, False,
                          GrabModeAsync, GrabModeAsync);
         }
         XSync(display, False);
@@ -295,14 +295,14 @@ bool GlobalHotkeys::applyHyprland(const QList<Hotkey::Key> &keys, QString *error
 
 bool GlobalHotkeys::bindHyprland(const QList<Hotkey::Key> &keys, QString *error) {
     QByteArray binds;
-    if (!runHypr({QStringLiteral("-j"), QStringLiteral("binds")}, &binds, error))
+    if (!Hyprctl::run(m_hyprctl, {QStringLiteral("-j"), QStringLiteral("binds")}, &binds, error))
         return false;
 
     QSet<QString> seen;
     for (const Hotkey::Key &key : keys) {
         if (!key.valid())
             continue;
-        const QString id = QString::number(key.mods) + QLatin1Char(':') + key.key.toLower();
+        const QString id = key.key.toLower();
         if (seen.contains(id))
             continue;
         seen.insert(id);
@@ -313,13 +313,13 @@ bool GlobalHotkeys::bindHyprland(const QList<Hotkey::Key> &keys, QString *error)
         if (!conflict.isEmpty()) {
             if (error)
                 *error = tr("%1 is already bound to %2 in Hyprland.")
-                             .arg(Hotkey::label(key), conflict);
+                             .arg(key.key, conflict);
             return false;
         }
 
         const QString code = Hotkey::bindCode(key, QCoreApplication::applicationFilePath(),
                                               m_arguments, m_description);
-        if (!runHypr({QStringLiteral("eval"), code}, nullptr, error))
+        if (!Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), code}, nullptr, error))
             return false;
     }
     return true;
@@ -333,13 +333,13 @@ bool GlobalHotkeys::unbindHyprland(const QList<Hotkey::Key> &keys, QString *erro
         return true;
 
     QByteArray binds;
-    if (!runHypr({QStringLiteral("-j"), QStringLiteral("binds")}, &binds, error))
+    if (!Hyprctl::run(m_hyprctl, {QStringLiteral("-j"), QStringLiteral("binds")}, &binds, error))
         return false;
 
     for (const Hotkey::Key &key : keys) {
         if (!key.valid() || !Hotkey::hasBind(binds, key, m_description))
             continue;
-        if (!runHypr({QStringLiteral("eval"), Hotkey::unbindCode(key)}, nullptr, error))
+        if (!Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), Hotkey::unbindCode(key)}, nullptr, error))
             return false;
     }
     return true;
@@ -350,14 +350,14 @@ void GlobalHotkeys::watchHyprland() {
         return;
 
     QByteArray binds;
-    if (!runHypr({QStringLiteral("-j"), QStringLiteral("binds")}, &binds))
+    if (!Hyprctl::run(m_hyprctl, {QStringLiteral("-j"), QStringLiteral("binds")}, &binds))
         return;
 
     QSet<QString> seen;
     for (const Hotkey::Key &key : m_keys) {
         if (!key.valid())
             continue;
-        const QString id = QString::number(key.mods) + QLatin1Char(':') + key.key.toLower();
+        const QString id = key.key.toLower();
         if (seen.contains(id))
             continue;
         seen.insert(id);
@@ -367,33 +367,6 @@ void GlobalHotkeys::watchHyprland() {
             continue;
         const QString code = Hotkey::bindCode(key, QCoreApplication::applicationFilePath(),
                                               m_arguments, m_description);
-        runHypr({QStringLiteral("eval"), code});
+        Hyprctl::run(m_hyprctl, {QStringLiteral("eval"), code});
     }
-}
-
-bool GlobalHotkeys::runHypr(const QStringList &arguments, QByteArray *output, QString *error) {
-    QProcess process;
-    process.start(m_hyprctl, arguments);
-    if (!process.waitForStarted(1000)) {
-        if (error)
-            *error = tr("hyprctl is not available.");
-        return false;
-    }
-    if (!process.waitForFinished(2000)) {
-        process.kill();
-        process.waitForFinished(200);
-        if (error)
-            *error = tr("hyprctl timed out.");
-        return false;
-    }
-    if (output)
-        *output = process.readAllStandardOutput();
-    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-        if (error) {
-            const QString text = QString::fromUtf8(process.readAllStandardError()).trimmed();
-            *error = text.isEmpty() ? tr("hyprctl failed.") : text;
-        }
-        return false;
-    }
-    return true;
 }

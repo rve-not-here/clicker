@@ -65,7 +65,9 @@ ApplicationWindow {
     }
 
     function assignCaptureKey(key) {
-        const accepted = captureKind === "emergency"
+        const accepted = captureKind === "startStop"
+                         ? backend.setStartStopKey(key)
+                         : captureKind === "emergency"
                          ? backend.setEmergencyStopKey(key)
                          : captureKind === "autokey"
                          ? backend.setAutoKey(captureIndex, key)
@@ -378,6 +380,72 @@ ApplicationWindow {
                     tip: qsTr("Delete Profile")
                     enabled: backend.profiles.length > 1
                     onClicked: deleteProfileDialog.open()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: startStopColumn.implicitHeight + 16
+                color: win.surface
+                radius: Math.min(5, theme.radius)
+                border.width: 1
+                border.color: win.line
+
+                ColumnLayout {
+                    id: startStopColumn
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Label {
+                            text: qsTr("Start/Stop Shortcut")
+                            color: win.fg
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        Item { Layout.fillWidth: true }
+                        CompactCheckBox {
+                            text: qsTr("Enabled")
+                            checked: backend.startStopEnabled
+                            onToggled: backend.setStartStopEnabled(checked)
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        KeyChip { keyLabel: backend.startStopShortcut; assigned: true }
+                        IconButton {
+                            text: "✎"
+                            tip: qsTr("Set Start/Stop Key")
+                            onClicked: win.beginCapture(-1, "startStop")
+                        }
+                        IconButton {
+                            text: "↺"
+                            tip: qsTr("Reset to Default")
+                            onClicked: backend.resetStartStopKey()
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            visible: !backend.startStopSupported
+                            text: qsTr("Global shortcuts are not available in this session.")
+                            color: "#d9b45a"
+                            font.pixelSize: 9
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Toggles the selected mode from any app, including while Clicker is minimized.")
+                        color: win.muted
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Single-key shortcuts take over that key everywhere while Clicker is running.")
+                        color: "#d9b45a"
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
                 }
             }
 
@@ -934,7 +1002,7 @@ ApplicationWindow {
 
                     Label {
                         Layout.fillWidth: true
-                        text: qsTr("Global hotkeys are paused in Auto Key mode.")
+                        text: qsTr("Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.")
                         color: win.muted
                         font.pixelSize: 9
                     }
@@ -1001,8 +1069,13 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                visible: win.captureIndex >= 0
-                text: win.captureKind === "autokey"
+                visible: win.captureIndex >= 0 || win.captureKind === "startStop"
+                         || win.captureKind === "emergency"
+                text: win.captureKind === "startStop"
+                      ? qsTr("Start/Stop Shortcut")
+                      : win.captureKind === "emergency"
+                      ? qsTr("Emergency Stop")
+                      : win.captureKind === "autokey"
                       ? qsTr("Auto Key %1").arg(win.captureIndex + 1)
                       : qsTr("Shortcut %1").arg(win.captureIndex + 1)
                 color: theme.accent
@@ -1021,6 +1094,8 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: backend.error.length > 0 ? backend.error
+                      : win.captureKind === "startStop"
+                        ? qsTr("Press a single key to start or stop the selected mode from any app.")
                       : win.captureKind === "autokey"
                         ? qsTr("Press a single key to auto-press while Sober is focused.")
                         : qsTr("Press a single key. It will be grabbed globally while Clicker runs.")
@@ -1037,7 +1112,7 @@ ApplicationWindow {
             TextButton {
                 Layout.alignment: Qt.AlignHCenter
                 text: qsTr("Bind Escape instead")
-                enabled: win.captureIndex >= 0
+                enabled: win.captureIndex >= 0 || win.captureKind === "startStop"
                 onClicked: win.assignEscape()
             }
         }

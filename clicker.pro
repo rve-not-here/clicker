@@ -15,6 +15,7 @@ HEADERS += \
     src/clickloop.h \
     src/globalhotkeys.h \
     src/hotkey.h \
+    src/hyprctl.h \
     src/localipc.h \
     src/settings.h \
     src/soberfocus.h \

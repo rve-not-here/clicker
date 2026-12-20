@@ -20,10 +20,12 @@ struct Settings {
     int x = 0;
     int y = 0;
     QString clickTarget = "any"; // "any" or "sober"
-    QList<Hotkey::Key> hotkeys = {{0u, QStringLiteral("F9")}};
+    QList<Hotkey::Key> hotkeys = {{QStringLiteral("F9")}};
     QList<Hotkey::Key> autoKeys;
     int keyInterval = 200; // milliseconds between Auto Key presses
-    Hotkey::Key emergencyStop{0u, QStringLiteral("F12")};
+    Hotkey::Key startStop{QStringLiteral("F11")};
+    bool startStopEnabled = true;
+    Hotkey::Key emergencyStop{QStringLiteral("F12")};
     bool emergencyStopEnabled = true;
     QString activeProfile = QStringLiteral("Default");
     QMap<QString, QJsonObject> profiles;

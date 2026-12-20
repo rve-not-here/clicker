@@ -4,7 +4,10 @@
   "Dismiss": "Ignora",
   "Start": "Avvia",
   "Stop": "Ferma",
-  "%n clicks": { "one": "%n clic", "other": "%n clic" },
+  "%n clicks": {
+    "one": "%n clic",
+    "other": "%n clic"
+  },
   "Interval": "Intervallo",
   "ms": "ms",
   "Random extra delay": "Ritardo extra casuale",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Le scorciatoie globali sono in pausa in modalità Auto tasto.",
   "Auto Key %1": "Auto tasto %1",
   "Press a single key to auto-press while Sober is focused.": "Premi un singolo tasto da premere automaticamente mentre Sober è a fuoco.",
-  "%n key presses": { "one": "%n pressione di tasto", "other": "%n pressioni di tasto" },
+  "%n key presses": {
+    "one": "%n pressione di tasto",
+    "other": "%n pressioni di tasto"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Usa Scorciatoie personalizzate per aggiungere fino a tre scorciatoie valide in qualsiasi applicazione.",
   "Unavailable": "Non disponibile",
   "Any of these shortcuts starts or stops clicking.": "Ognuna di queste scorciatoie avvia o ferma i clic.",
@@ -74,5 +80,16 @@
   "Show this help": "Mostra questo aiuto",
   "Esc": "Esc",
   "Close help": "Chiudi l'aiuto",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Clicca sul campo Scorciatoia per assegnare una scorciatoia valida in qualsiasi applicazione."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Clicca sul campo Scorciatoia per assegnare una scorciatoia valida in qualsiasi applicazione.",
+  "Start/Stop Shortcut": "Scorciatoia Avvia/Arresta",
+  "Set Start/Stop Key": "Imposta tasto Avvia/Arresta",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Attiva o arresta la modalità selezionata da qualsiasi app, anche quando Clicker è ridotto a icona.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Le scorciatoie personalizzate sono sospese in modalità Auto Key; Avvia/Arresta e Arresto di emergenza continuano a funzionare.",
+  "Press a single key to start or stop the selected mode from any app.": "Premi un singolo tasto per avviare o arrestare la modalità selezionata da qualsiasi app.",
+  "That key cannot be used as a Start/Stop shortcut.": "Questo tasto non può essere usato come scorciatoia Avvia/Arresta.",
+  "Start/Stop shortcut conflicts with another key binding.": "La scorciatoia Avvia/Arresta è in conflitto con un altro tasto assegnato.",
+  "Start/Stop shortcut registration failed: %1": "Registrazione della scorciatoia Avvia/Arresta non riuscita: %1",
+  "Start/Stop shortcut saved.": "Scorciatoia Avvia/Arresta salvata.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Il tasto Arresto di emergenza è in conflitto con la scorciatoia Avvia/Arresta.",
+  "That key is reserved for the Start/Stop shortcut.": "Questo tasto è riservato alla scorciatoia Avvia/Arresta."
 }

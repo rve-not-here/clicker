@@ -1,10 +1,10 @@
 #include "soberfocus.h"
+#include "hyprctl.h"
 
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QProcess>
 #include <QStandardPaths>
 
 #ifdef HAVE_X11
@@ -166,16 +166,11 @@ void SoberFocusMonitor::refreshHyprland() {
     const QString hyprctl = QStandardPaths::findExecutable(QStringLiteral("hyprctl"));
     if (hyprctl.isEmpty())
         return;
-    QProcess process;
-    process.start(hyprctl, {QStringLiteral("-j"), QStringLiteral("activewindow")});
-    if (!process.waitForStarted(500))
+    QByteArray output;
+    if (!Hyprctl::run(hyprctl, {QStringLiteral("-j"), QStringLiteral("activewindow")},
+                      &output, nullptr, 500, 800, 100))
         return;
-    if (!process.waitForFinished(800)) {
-        process.kill();
-        process.waitForFinished(100);
-        return;
-    }
-    const QJsonObject object = QJsonDocument::fromJson(process.readAllStandardOutput()).object();
+    const QJsonObject object = QJsonDocument::fromJson(output).object();
     setFocused(isSoberIdentifier(object.value(QStringLiteral("class")).toString()));
 }
 

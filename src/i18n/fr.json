@@ -4,7 +4,10 @@
   "Dismiss": "Ignorer",
   "Start": "Démarrer",
   "Stop": "Arrêter",
-  "%n clicks": { "one": "%n clic", "other": "%n clics" },
+  "%n clicks": {
+    "one": "%n clic",
+    "other": "%n clics"
+  },
   "Interval": "Intervalle",
   "ms": "ms",
   "Random extra delay": "Délai supplémentaire aléatoire",
@@ -41,7 +44,10 @@
   "Global hotkeys are paused in Auto Key mode.": "Les raccourcis globaux sont en pause en mode Auto-touche.",
   "Auto Key %1": "Auto-touche %1",
   "Press a single key to auto-press while Sober is focused.": "Appuyez sur une seule touche à presser automatiquement quand Sober a le focus.",
-  "%n key presses": { "one": "%n frappe de touche", "other": "%n frappes de touche" },
+  "%n key presses": {
+    "one": "%n frappe de touche",
+    "other": "%n frappes de touche"
+  },
   "Use Custom Key Bindings to add up to three shortcuts that work from any app.": "Utilisez Raccourcis personnalisés pour ajouter jusqu’à trois raccourcis utilisables depuis n’importe quelle application.",
   "Unavailable": "Indisponible",
   "Any of these shortcuts starts or stops clicking.": "Chacun de ces raccourcis démarre ou arrête les clics.",
@@ -74,5 +80,16 @@
   "Show this help": "Afficher cette aide",
   "Esc": "Échap",
   "Close help": "Fermer l'aide",
-  "Click the Hotkey field to bind a shortcut that works from any app.": "Cliquez sur le champ Raccourci pour lier un raccourci utilisable depuis n'importe quelle application."
+  "Click the Hotkey field to bind a shortcut that works from any app.": "Cliquez sur le champ Raccourci pour lier un raccourci utilisable depuis n'importe quelle application.",
+  "Start/Stop Shortcut": "Raccourci Démarrer/Arrêter",
+  "Set Start/Stop Key": "Définir la touche Démarrer/Arrêter",
+  "Toggles the selected mode from any app, including while Clicker is minimized.": "Bascule le mode sélectionné depuis n’importe quelle application, même lorsque Clicker est réduit.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Les raccourcis personnalisés sont suspendus en mode Auto-touche ; Démarrer/Arrêter et Arrêt d’urgence restent actifs.",
+  "Press a single key to start or stop the selected mode from any app.": "Appuyez sur une touche pour démarrer ou arrêter le mode sélectionné depuis n’importe quelle application.",
+  "That key cannot be used as a Start/Stop shortcut.": "Cette touche ne peut pas servir de raccourci Démarrer/Arrêter.",
+  "Start/Stop shortcut conflicts with another key binding.": "Le raccourci Démarrer/Arrêter entre en conflit avec une autre affectation de touche.",
+  "Start/Stop shortcut registration failed: %1": "Échec de l’enregistrement du raccourci Démarrer/Arrêter : %1",
+  "Start/Stop shortcut saved.": "Raccourci Démarrer/Arrêter enregistré.",
+  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "La touche d’arrêt d’urgence entre en conflit avec le raccourci Démarrer/Arrêter.",
+  "That key is reserved for the Start/Stop shortcut.": "Cette touche est réservée au raccourci Démarrer/Arrêter."
 }

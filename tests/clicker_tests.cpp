@@ -4,6 +4,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QTemporaryDir>
@@ -14,6 +15,7 @@
 #include "backend.h"
 #include "clickloop.h"
 #include "hotkey.h"
+#include "hyprctl.h"
 #include "localipc.h"
 #include "settings.h"
 #include "uinputwrite.h"
@@ -83,10 +85,8 @@ private slots:
     {
         const auto key = Hotkey::fromQt(Qt::Key_C);
         QVERIFY(key.valid());
-        QVERIFY(key.single());
-        QCOMPARE(key.mods, 0u);
         QCOMPARE(key.key, QStringLiteral("C"));
-        QCOMPARE(Hotkey::label(key), QStringLiteral("C"));
+        QCOMPARE(key.key, QStringLiteral("C"));
     }
 
     void soberIdentifiersUseExactAllowlist()
@@ -327,8 +327,6 @@ private slots:
 
         const auto key = Hotkey::fromQt(Qt::Key_X);
         QVERIFY(key.valid());
-        QVERIFY(key.single());
-        QCOMPARE(key.mods, 0u);
         QCOMPARE(key.key, QStringLiteral("X"));
     }
 
@@ -382,6 +380,22 @@ private slots:
         QCOMPARE(Hotkey::shellQuote(QStringLiteral("it's here")), QStringLiteral("'it'\\''s here'"));
     }
 
+    void hyprctlRunnerCapturesOutputAndReportsFailure()
+    {
+        const QString printfPath = QStandardPaths::findExecutable(QStringLiteral("printf"));
+        const QString falsePath = QStandardPaths::findExecutable(QStringLiteral("false"));
+        QVERIFY(!printfPath.isEmpty());
+        QVERIFY(!falsePath.isEmpty());
+
+        QByteArray output;
+        QString error;
+        QVERIFY2(Hyprctl::run(printfPath, {QStringLiteral("hello")}, &output, &error),
+                 qPrintable(error));
+        QCOMPARE(output, QByteArray("hello"));
+        QVERIFY(!Hyprctl::run(falsePath, {}, nullptr, &error));
+        QCOMPARE(error, QStringLiteral("hyprctl failed."));
+    }
+
     void bindConflictIsReported()
     {
         const QByteArray binds = R"([
@@ -422,8 +436,8 @@ private slots:
         settings.fixedPosition = true;
         settings.x = 300;
         settings.y = -20;
-        settings.hotkeys = {{0u, QStringLiteral("C")},
-                            {0u, QStringLiteral("F12")}};
+        settings.hotkeys = {{QStringLiteral("C")},
+                            {QStringLiteral("F12")}};
 
         QString error;
         QVERIFY2(settings.save(path, &error), qPrintable(error));
@@ -439,10 +453,15 @@ private slots:
         QCOMPARE(loaded.x, 300);
         QCOMPARE(loaded.y, -20);
         QCOMPARE(loaded.hotkeys.size(), 2);
-        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
-        QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F12"));
+    }
+
+    void settingsDoNotWriteLegacyModifierMasks()
+    {
+        const QJsonArray hotkeys = Settings().toJson().value(QStringLiteral("hotkeys")).toArray();
+        QCOMPARE(hotkeys.size(), 1);
+        QVERIFY(!hotkeys.first().toObject().contains(QStringLiteral("mods")));
     }
 
     void settingsMigrateLegacyConfigToDefaultProfile()
@@ -489,7 +508,7 @@ private slots:
         const QString path = dir.filePath("config.json");
         Settings settings;
         settings.activeProfile = QStringLiteral("Raid");
-        settings.emergencyStop = {0u, QStringLiteral("F12")};
+        settings.emergencyStop = {QStringLiteral("F12")};
         settings.profiles.insert(QStringLiteral("Default"), settings.toJson());
         settings.interval = 27;
         settings.profiles.insert(QStringLiteral("Raid"), settings.toJson());
@@ -502,6 +521,47 @@ private slots:
         QCOMPARE(loaded.profiles.size(), 2);
     }
 
+    void startStopShortcutDefaultsAndPersistsAcrossProfiles()
+    {
+        Settings defaults;
+        QCOMPARE(defaults.startStop.key, QStringLiteral("F11"));
+        QVERIFY(defaults.startStopEnabled);
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        Settings settings;
+        settings.activeProfile = QStringLiteral("Raid");
+        settings.startStop = {QStringLiteral("F10")};
+        settings.startStopEnabled = false;
+        settings.profiles.insert(QStringLiteral("Default"), settings.toJson());
+        settings.profiles.insert(QStringLiteral("Raid"), settings.toJson());
+        QString error;
+        QVERIFY2(settings.save(path, &error), qPrintable(error));
+
+        const Settings loaded = Settings::load(path);
+        QCOMPARE(loaded.startStop.key, QStringLiteral("F10"));
+        QVERIFY(!loaded.startStopEnabled);
+    }
+
+    void legacySettingsKeepAnExistingF11Binding()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("config.json");
+        QJsonObject legacy = Settings().toJson();
+        legacy.insert(QStringLiteral("hotkeys"), QJsonArray{
+            QJsonObject{{QStringLiteral("key"), QStringLiteral("F11")}}
+        });
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QJsonDocument(legacy).toJson());
+        file.close();
+
+        const Settings loaded = Settings::load(path);
+        QVERIFY(!loaded.startStopEnabled);
+        QCOMPARE(loaded.hotkeys.size(), 1);
+        QCOMPARE(loaded.hotkeys.first().key, QStringLiteral("F11"));
+    }
+
     void settingsFallBackToDefaults()
     {
         QTemporaryDir dir;
@@ -511,7 +571,6 @@ private slots:
         QCOMPARE(loaded.delay, 0);
         QCOMPARE(loaded.hotkeys.size(), 1);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeys[0].mods, 0u);
     }
 
     void settingsKeepTheDefaultHotkeyWhenTheFileHasNone()
@@ -527,7 +586,6 @@ private slots:
         QCOMPARE(loaded.interval, 25);
         QCOMPARE(loaded.hotkeys.size(), 1);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeys[0].mods, 0u);
     }
 
     void settingsLoadTheOldSingleHotkey()
@@ -541,7 +599,6 @@ private slots:
 
         const Settings loaded = Settings::load(path);
         QCOMPARE(loaded.hotkeys.size(), 1);
-        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("C"));
     }
 
@@ -564,9 +621,7 @@ private slots:
 
         const Settings loaded = Settings::load(path);
         QCOMPARE(loaded.hotkeys.size(), 3);
-        QCOMPARE(loaded.hotkeys[0].mods, 0u);
         QCOMPARE(loaded.hotkeys[0].key, QStringLiteral("F9"));
-        QCOMPARE(loaded.hotkeys[1].mods, 0u);
         QCOMPARE(loaded.hotkeys[1].key, QStringLiteral("F10"));
         QCOMPARE(loaded.hotkeys[2].key, QStringLiteral("F11"));
     }
@@ -643,28 +698,6 @@ private slots:
         QCOMPARE(backend.bindings()[1].toMap().value("label").toString(),
                  QStringLiteral("F10"));
         QVERIFY(backend.error().isEmpty());
-        QVERIFY(backend.singleKeyBinding());
-    }
-
-    void singleKeysArePersisted()
-    {
-        QTemporaryDir dir;
-        FakeSink sink;
-        Backend::Options options;
-        options.configPath = dir.filePath("config.json");
-        options.sink = &sink;
-        options.globalHotkeys = false;
-
-        Backend backend(options);
-        QVERIFY(backend.singleKeyBinding()); // the default F9 is a single key
-        QCOMPARE(backend.addBinding(), 1);
-        QVERIFY(backend.setBindingKey(1, Qt::Key_Z));
-        QVERIFY(backend.singleKeyBinding());
-
-        Backend again(options);
-        QVERIFY(again.singleKeyBinding());
-        QCOMPARE(again.bindings()[1].toMap().value("label").toString(),
-                 QStringLiteral("Z"));
     }
 
     void specialLocalKeysAreDetected()
@@ -717,8 +750,8 @@ private slots:
         const QString path = dir.filePath("config.json");
 
         Settings settings;
-        settings.autoKeys = {{0u, QStringLiteral("Z")},
-                             {0u, QStringLiteral("F6")}};
+        settings.autoKeys = {{QStringLiteral("Z")},
+                             {QStringLiteral("F6")}};
         settings.keyInterval = 42;
         QString error;
         QVERIFY2(settings.save(path, &error), qPrintable(error));
@@ -956,6 +989,61 @@ private slots:
         QVERIFY(!backend.emergencyStopEnabled());
         backend.resetEmergencyStopKey();
         QCOMPARE(backend.emergencyStopShortcut(), QStringLiteral("F12"));
+    }
+
+    void startStopShortcutCanBeChangedDisabledAndRejectConflicts()
+    {
+        QTemporaryDir dir;
+        FakeSink sink;
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &sink;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        QCOMPARE(backend.startStopShortcut(), QStringLiteral("F11"));
+        QVERIFY(backend.startStopEnabled());
+        QVERIFY(backend.setStartStopKey(Qt::Key_F10));
+        QCOMPARE(backend.startStopShortcut(), QStringLiteral("F10"));
+        QVERIFY(backend.addBinding() >= 0);
+        QVERIFY(!backend.setBindingKey(1, Qt::Key_F10));
+        QVERIFY(backend.addAutoKey() >= 0);
+        QVERIFY(!backend.setAutoKey(0, Qt::Key_F10));
+        QVERIFY(!backend.setEmergencyStopKey(Qt::Key_F10));
+
+        backend.setStartStopEnabled(false);
+        QVERIFY(!backend.startStopEnabled());
+        backend.resetStartStopKey();
+        QCOMPARE(backend.startStopShortcut(), QStringLiteral("F11"));
+    }
+
+    void startStopToggleActsOnTheSelectedMode()
+    {
+        QTemporaryDir dir;
+        FakeSink clickSink;
+        FakeKeySink keySink;
+        std::atomic<bool> focused{true};
+        Backend::Options options;
+        options.configPath = dir.filePath("config.json");
+        options.sink = &clickSink;
+        options.keySink = &keySink;
+        options.soberFocus = &focused;
+        options.globalHotkeys = false;
+        Backend backend(options);
+
+        QCOMPARE(backend.addAutoKey(), 0);
+        QVERIFY(backend.setAutoKey(0, Qt::Key_Z));
+        backend.setMode(QStringLiteral("key"));
+        backend.toggle();
+        QVERIFY(backend.keying());
+        backend.toggle();
+        QVERIFY(!backend.keying());
+
+        backend.setMode(QStringLiteral("clicker"));
+        backend.toggle();
+        QVERIFY(backend.clicking());
+        backend.toggle();
+        QVERIFY(!backend.clicking());
     }
 
     void startDelayCanBeCancelled()
