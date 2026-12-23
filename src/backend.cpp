@@ -20,6 +20,21 @@ Backend::Backend(const Options &options, QObject *parent)
     : QObject(parent),
       m_configPath(options.configPath.isEmpty() ? Settings::defaultPath() : options.configPath),
       m_globalHotkeysEnabled(options.globalHotkeys) {
+    // Respect the desktop's reduced-motion preference (GNOME's
+    // enable-animations switch). Probed once per process; absent tools
+    // or settings simply mean motion is allowed.
+    static const bool reducedMotion = [] {
+        const QString gsettings = QStandardPaths::findExecutable(QStringLiteral("gsettings"));
+        if (gsettings.isEmpty())
+            return false;
+        QProcess process;
+        process.start(gsettings, {QStringLiteral("get"), QStringLiteral("org.gnome.desktop.interface"),
+                                  QStringLiteral("enable-animations")});
+        if (!process.waitForFinished(400) || process.exitStatus() != QProcess::NormalExit)
+            return false;
+        return QString::fromUtf8(process.readAllStandardOutput()).trimmed() == QStringLiteral("false");
+    }();
+    m_reducedMotion = reducedMotion;
     bool migrateLegacyConfig = false;
     QFile existingConfig(m_configPath);
     if (existingConfig.open(QIODevice::ReadOnly)) {

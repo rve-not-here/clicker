@@ -109,7 +109,7 @@ again to stop it. Switching modes stops the previous mode before the other
 can start. Shortcut bindings, start/stop feedback, and profiles live in
 **Settings** (the gear in the header), not on the main screen.
 
-The window can be resized down to 680×420; overflowing lists scroll.
+The window can be resized down to 480×420; below 700 px wide the columns stack vertically and the page scrolls.
 
 #### Auto Clicker
 

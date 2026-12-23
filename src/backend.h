@@ -71,6 +71,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool hyprAvailable READ hyprAvailable CONSTANT)
 
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(bool reducedMotion READ reducedMotion CONSTANT)
 
 public:
     struct Options {
@@ -132,6 +133,7 @@ public:
     bool hyprAvailable() const { return m_hyprAvailable; }
 
     QString error() const { return m_error; }
+    bool reducedMotion() const { return m_reducedMotion; }
 
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void start();
@@ -281,6 +283,7 @@ private:
     qint64 m_sequenceActions = 0;
 
     QString m_error;
+    bool m_reducedMotion = false;
     QString m_feedback;
 
     bool m_hyprAvailable = false;

@@ -8,7 +8,7 @@ ApplicationWindow {
     id: win
     width: 780
     height: 540
-    minimumWidth: 680
+    minimumWidth: 480
     minimumHeight: 420
     visible: true
     flags: Qt.Tool
@@ -36,12 +36,14 @@ ApplicationWindow {
     readonly property color red: "#e5484d"
     readonly property color amber: "#d9b45a"
     readonly property int cardRadius: Math.min(16, Math.max(10, theme.radius > 0 ? theme.radius + 4 : 12))
+    // Mirrors the desktop reduced-motion preference; gates looping pulses
+    // and shortens transitions to nothing when set.
+    readonly property bool reducedMotion: backend.reducedMotion
 
     property bool capturing: false
     property int captureIndex: -1
     property string captureKind: "shortcut"
     property string profileAction: "create"
-    property bool helpVisible: false
     property bool settingsVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
                                 || limitField.activeFocus || delayField.activeFocus
@@ -96,6 +98,8 @@ ApplicationWindow {
     property real lastPulse: 0
 
     function pulseCounter() {
+        if (reducedMotion)
+            return
         const now = Date.now()
         if (now - lastPulse > 180) {
             lastPulse = now
@@ -229,7 +233,7 @@ ApplicationWindow {
         property string tip: ""
         scale: pressed && enabled ? 0.92 : 1.0
 
-        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
 
         contentItem: Text {
             text: control.text
@@ -263,7 +267,7 @@ ApplicationWindow {
         property int fontSize: 11
         scale: pressed && enabled ? 0.97 : 1.0
 
-        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
 
         contentItem: Text {
             text: control.text
@@ -286,7 +290,7 @@ ApplicationWindow {
         padding: 0
         scale: pressed && enabled ? 0.985 : 1.0
 
-        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
 
         background: Rectangle {
             radius: 7
@@ -320,7 +324,7 @@ ApplicationWindow {
             color: control.checked ? theme.accent : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.10))
             border.width: 1
             border.color: control.checked ? theme.accent : win.lineStrong
-            Behavior on color { ColorAnimation { duration: 130 } }
+            Behavior on color { ColorAnimation { duration: win.reducedMotion ? 0 : 130 } }
         }
         Rectangle {
             width: 14
@@ -329,7 +333,7 @@ ApplicationWindow {
             y: 2
             x: control.checked ? control.width - 16 : 2
             color: control.checked ? theme.accentForeground : win.muted
-            Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: win.reducedMotion ? 0 : 140; easing.type: Easing.OutCubic } }
         }
         MouseArea {
             id: area
@@ -391,7 +395,7 @@ ApplicationWindow {
             opacity: 0
         }
         SequentialAnimation {
-            running: chip.highlighted
+            running: chip.highlighted && !win.reducedMotion
             loops: Animation.Infinite
             NumberAnimation { target: pulseRing; property: "opacity"; from: 0.25; to: 0.9; duration: 600; easing.type: Easing.OutCubic }
             NumberAnimation { target: pulseRing; property: "opacity"; from: 0.9; to: 0.25; duration: 600; easing.type: Easing.InOutQuad }
@@ -474,8 +478,8 @@ ApplicationWindow {
             y: 3
             x: 3 + seg.segWidth * seg.currentIndex
 
-            Behavior on x { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-            Behavior on width { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: win.reducedMotion ? 0 : 170; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: win.reducedMotion ? 0 : 170; easing.type: Easing.OutCubic } }
         }
 
         RowLayout {
@@ -586,7 +590,7 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         context: Qt.ApplicationShortcut
-        enabled: !win.capturing && !win.helpVisible && !win.fieldFocused
+        enabled: !win.capturing && !win.fieldFocused
                  && !backend.spaceKeyBound
         onActivated: backend.toggle()
     }
@@ -597,18 +601,11 @@ ApplicationWindow {
         onActivated: backend.quit()
     }
     Shortcut {
-        sequence: "?"
-        context: Qt.ApplicationShortcut
-        enabled: !win.capturing && !win.fieldFocused
-        onActivated: win.helpVisible = !win.helpVisible
-    }
-    Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        enabled: win.capturing || win.helpVisible || win.settingsVisible
+        enabled: win.capturing || win.settingsVisible
         onActivated: {
             win.cancelCapture()
-            win.helpVisible = false
             win.settingsVisible = false
         }
     }
@@ -694,11 +691,6 @@ ApplicationWindow {
                 visible: win.settingsVisible
                 onClicked: win.settingsVisible = false
             }
-            IconButton {
-                text: "?"
-                tip: qsTr("Keyboard shortcuts")
-                onClicked: win.helpVisible = !win.helpVisible
-            }
         }
 
         // Error banner
@@ -738,17 +730,32 @@ ApplicationWindow {
             }
         }
 
-        // Main view: control column + mode settings column.
-        RowLayout {
+        // Main view: control column + mode settings column. Wide windows
+        // show both columns; narrow ones stack them and scroll the page.
+        Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 12
             visible: !win.settingsVisible
+            contentWidth: width
+            contentHeight: Math.max(height, mainGrid.implicitHeight)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+            GridLayout {
+                id: mainGrid
+                width: parent.width
+                height: win.width >= 700 ? Math.max(parent.height, implicitHeight) : implicitHeight
+                columns: win.width >= 700 ? 2 : 1
+                rowSpacing: 12
+                columnSpacing: 12
 
             ColumnLayout {
-                Layout.preferredWidth: 292
-                Layout.minimumWidth: 292
-                Layout.maximumWidth: 292
+                Layout.fillWidth: true
+                Layout.preferredWidth: win.width >= 700 ? 292 : 0
+                Layout.minimumWidth: win.width >= 700 ? 292 : 0
+                Layout.maximumWidth: win.width >= 700 ? 292 : 16777215
                 Layout.fillHeight: true
                 spacing: 10
 
@@ -764,6 +771,7 @@ ApplicationWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    implicitHeight: heroCol.implicitHeight + 32
                     color: win.surface
                     radius: win.cardRadius
                     border.width: 1
@@ -772,6 +780,7 @@ ApplicationWindow {
                     Behavior on border.color { ColorAnimation { duration: 200 } }
 
                     ColumnLayout {
+                        id: heroCol
                         anchors.fill: parent
                         anchors.margins: 16
                         spacing: 8
@@ -788,7 +797,7 @@ ApplicationWindow {
                                 opacity: win.statusKind === "running" ? 1 : 0.85
 
                                 SequentialAnimation {
-                                    running: win.statusKind === "running"
+                                    running: !win.reducedMotion && win.statusKind === "running"
                                     loops: Animation.Infinite
                                     NumberAnimation { target: parent; property: "opacity"; from: 1; to: 0.45; duration: 750; easing.type: Easing.InOutQuad }
                                     NumberAnimation { target: parent; property: "opacity"; from: 0.45; to: 1; duration: 750; easing.type: Easing.InOutQuad }
@@ -854,7 +863,7 @@ ApplicationWindow {
                                 color: theme.accent
                                 width: parent.width * win.limitFrac
 
-                                Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                                Behavior on width { NumberAnimation { duration: win.reducedMotion ? 0 : 160; easing.type: Easing.OutCubic } }
                             }
                         }
 
@@ -873,7 +882,7 @@ ApplicationWindow {
                                 color: theme.accent
                                 width: parent.width * win.countdownFrac
 
-                                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.Linear } }
+                                Behavior on width { NumberAnimation { duration: win.reducedMotion ? 0 : 220; easing.type: Easing.Linear } }
                             }
                         }
 
@@ -890,7 +899,7 @@ ApplicationWindow {
                             scale: pressed && enabled ? 0.985 : 1.0
                             onClicked: backend.toggle()
 
-                            Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                            Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
 
                             readonly property color baseColor: win.busy
                                                                ? (backend.starting ? win.raised : win.red)
@@ -931,34 +940,6 @@ ApplicationWindow {
                             }
                         }
 
-                        RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: 6
-
-                            KeyCap { capText: "Space" }
-                            Label {
-                                text: qsTr("Start or stop")
-                                color: win.faint
-                                font.pixelSize: 10
-                            }
-                            Label {
-                                visible: backend.startStopEnabled
-                                text: "·"
-                                color: win.faint
-                                font.pixelSize: 10
-                            }
-                            KeyCap {
-                                visible: backend.startStopEnabled
-                                capText: backend.startStopShortcut
-                            }
-                            Label {
-                                visible: backend.startStopEnabled
-                                text: qsTr("global")
-                                color: win.faint
-                                font.pixelSize: 10
-                            }
-                        }
-
                         Label {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
@@ -978,7 +959,8 @@ ApplicationWindow {
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.fillHeight: win.width >= 700
+                    Layout.preferredHeight: win.width < 700 ? clickerCol.implicitHeight : 0
                     contentWidth: width
                     contentHeight: clickerCol.implicitHeight
                     clip: true
@@ -1333,7 +1315,8 @@ ApplicationWindow {
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    Layout.fillHeight: win.width >= 700
+                    Layout.preferredHeight: win.width < 700 ? Math.min(seqList.implicitHeight, 248) : 0
                     contentWidth: width
                     contentHeight: seqList.implicitHeight
                     clip: true
@@ -1507,20 +1490,34 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
             }
+            }
         }
 
         // Settings view (opened from the gear in the header).
-        RowLayout {
+        Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 12
             visible: win.settingsVisible
+            contentWidth: width
+            contentHeight: Math.max(height, settingsGrid.implicitHeight)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+            GridLayout {
+                id: settingsGrid
+                width: parent.width
+                height: win.width >= 700 ? Math.max(parent.height, implicitHeight) : implicitHeight
+                columns: win.width >= 700 ? 2 : 1
+                rowSpacing: 12
+                columnSpacing: 12
 
             Card {
                 Layout.fillHeight: true
-                Layout.preferredWidth: 330
-                Layout.minimumWidth: 330
-                Layout.maximumWidth: 330
+                Layout.preferredWidth: win.width >= 700 ? 330 : 0
+                Layout.minimumWidth: win.width >= 700 ? 330 : 0
+                Layout.maximumWidth: win.width >= 700 ? 330 : 16777215
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -1768,6 +1765,7 @@ ApplicationWindow {
                 }
                 Item { Layout.fillHeight: true }
             }
+            }
         }
     }
 
@@ -1892,7 +1890,7 @@ ApplicationWindow {
                         visible: win.capturing
                     }
                     SequentialAnimation {
-                        running: win.capturing
+                        running: win.capturing && !win.reducedMotion
                         loops: Animation.Infinite
                         NumberAnimation { target: captureRing; property: "opacity"; from: 0.3; to: 1; duration: 650; easing.type: Easing.OutCubic }
                         NumberAnimation { target: captureRing; property: "opacity"; from: 1; to: 0.3; duration: 650; easing.type: Easing.InOutQuad }
@@ -1961,85 +1959,4 @@ ApplicationWindow {
         }
     }
 
-    // Shortcut reference.
-    Rectangle {
-        anchors.fill: parent
-        visible: win.helpVisible
-        color: "#cc0a0a0d"
-        z: 30
-        focus: visible
-
-        onVisibleChanged: if (visible) forceActiveFocus()
-
-        Keys.onPressed: (event) => {
-            if (event.key === Qt.Key_Escape || event.key === Qt.Key_Question || event.key === Qt.Key_Slash)
-                win.helpVisible = false
-            event.accepted = true
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: win.helpVisible = false
-        }
-
-        Rectangle {
-            anchors.centerIn: parent
-            width: Math.min(308, parent.width - 56)
-            implicitHeight: helpCol.implicitHeight + 36
-            color: win.solidSurface
-            radius: 12
-            border.width: 1
-            border.color: win.lineStrong
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: { }
-            }
-
-            ColumnLayout {
-                id: helpCol
-                anchors.fill: parent
-                anchors.margins: 18
-                spacing: 12
-
-                Label {
-                    text: qsTr("Keyboard shortcuts")
-                    color: win.fg
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    KeyCap { capText: qsTr("Space"); Layout.preferredWidth: 72 }
-                    Label { text: qsTr("Start or stop"); color: win.fg; font.pixelSize: 12 }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    KeyCap { capText: backend.startStopShortcut; Layout.preferredWidth: 72 }
-                    Label { text: qsTr("Start or stop (global)"); color: win.fg; font.pixelSize: 12 }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    KeyCap { capText: qsTr("Q"); Layout.preferredWidth: 72 }
-                    Label { text: qsTr("Quit"); color: win.fg; font.pixelSize: 12 }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    KeyCap { capText: "?"; Layout.preferredWidth: 72 }
-                    Label { text: qsTr("Show this help"); color: win.fg; font.pixelSize: 12 }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    KeyCap { capText: qsTr("Esc"); Layout.preferredWidth: 72 }
-                    Label { text: qsTr("Close help"); color: win.fg; font.pixelSize: 12 }
-                }
-            }
-        }
-    }
 }
