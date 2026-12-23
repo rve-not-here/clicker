@@ -39,9 +39,6 @@ class Backend : public QObject {
     Q_PROPERTY(QString startStopShortcut READ startStopShortcut NOTIFY startStopChanged)
     Q_PROPERTY(bool startStopEnabled READ startStopEnabled NOTIFY startStopChanged)
     Q_PROPERTY(bool startStopSupported READ startStopSupported CONSTANT)
-    Q_PROPERTY(QString emergencyStopShortcut READ emergencyStopShortcut NOTIFY emergencyStopChanged)
-    Q_PROPERTY(bool emergencyStopEnabled READ emergencyStopEnabled NOTIFY emergencyStopChanged)
-    Q_PROPERTY(bool emergencyStopSupported READ emergencyStopSupported CONSTANT)
 
     Q_PROPERTY(QString mode READ mode NOTIFY modeChanged)
     Q_PROPERTY(bool running READ running NOTIFY runningChanged)
@@ -103,9 +100,6 @@ public:
     QString startStopShortcut() const;
     bool startStopEnabled() const { return m_settings.startStopEnabled; }
     bool startStopSupported() const;
-    QString emergencyStopShortcut() const;
-    bool emergencyStopEnabled() const { return m_settings.emergencyStopEnabled; }
-    bool emergencyStopSupported() const;
 
     QString mode() const;
     bool running() const { return m_clicking || m_starting || m_keying || m_sequencing; }
@@ -162,9 +156,8 @@ public:
     Q_INVOKABLE bool setStartStopKey(int key);
     Q_INVOKABLE void setStartStopEnabled(bool enabled);
     Q_INVOKABLE void resetStartStopKey();
-    Q_INVOKABLE bool setEmergencyStopKey(int key);
-    Q_INVOKABLE void setEmergencyStopEnabled(bool enabled);
-    Q_INVOKABLE void resetEmergencyStopKey();
+    // Stops every mode and releases the virtual inputs. Kept as the
+    // --emergency-stop command's target; there is no separate shortcut.
     Q_INVOKABLE void emergencyStop();
     Q_INVOKABLE void captureCursor();
     Q_INVOKABLE void prepareFloatingWindow();
@@ -206,7 +199,6 @@ signals:
     void clickTargetChanged();
     void profilesChanged();
     void startStopChanged();
-    void emergencyStopChanged();
     void modeChanged();
     void runningChanged();
     void clickingChanged();
@@ -277,7 +269,6 @@ private:
 
     std::unique_ptr<GlobalHotkeys> m_hotkeyService;
     std::unique_ptr<GlobalHotkeys> m_startStopHotkeyService;
-    std::unique_ptr<GlobalHotkeys> m_emergencyHotkeyService;
     bool m_globalHotkeysEnabled = true;
 
     Mode m_mode = Mode::Clicker;
@@ -298,7 +289,6 @@ private:
     bool m_hyprAvailable = false;
     bool m_windowRuleAdded = false;
     bool m_captureActive = false;
-    bool m_emergencyStopped = false;
     QTimer m_startTimer;
     QTimer m_feedbackTimer;
     QTimer m_positionWatch;

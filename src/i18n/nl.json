@@ -91,5 +91,17 @@
   "Start/Stop shortcut registration failed: %1": "Registreren van start/stop-sneltoets mislukt: %1",
   "Start/Stop shortcut saved.": "Start/stop-sneltoets opgeslagen.",
   "The Emergency Stop key conflicts with the Start/Stop shortcut.": "De Noodstop-toets botst met de start/stop-sneltoets.",
-  "That key is reserved for the Start/Stop shortcut.": "Die toets is gereserveerd voor de start/stop-sneltoets."
+  "That key is reserved for the Start/Stop shortcut.": "Die toets is gereserveerd voor de start/stop-sneltoets.",
+  "clicks": "clicks",
+  "key presses": "key presses",
+  "steps run": "steps run",
+  "global": "global",
+  "Jitter": "Jitter",
+  "Feedback": "Feedback",
+  "Profile": "Profile",
+  "Sequence step %1": "Sequence step %1",
+  "Press a single key to press at this step.": "Press a single key to press at this step.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
+  "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
+  "Start or stop (global)": "Start or stop (global)"
 }

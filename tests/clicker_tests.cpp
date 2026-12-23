@@ -502,13 +502,12 @@ private slots:
         QCOMPARE(backend.interval(), 44);
     }
 
-    void settingsPersistProfilesAndEmergencyShortcut()
+    void settingsPersistProfiles()
     {
         QTemporaryDir dir;
         const QString path = dir.filePath("config.json");
         Settings settings;
         settings.activeProfile = QStringLiteral("Raid");
-        settings.emergencyStop = {QStringLiteral("F12")};
         settings.profiles.insert(QStringLiteral("Default"), settings.toJson());
         settings.interval = 27;
         settings.profiles.insert(QStringLiteral("Raid"), settings.toJson());
@@ -517,7 +516,6 @@ private slots:
         const Settings loaded = Settings::load(path);
         QCOMPARE(loaded.activeProfile, QStringLiteral("Raid"));
         QCOMPARE(loaded.interval, 27);
-        QCOMPARE(loaded.emergencyStop.key, QStringLiteral("F12"));
         QCOMPARE(loaded.profiles.size(), 2);
     }
 
@@ -1023,25 +1021,6 @@ private slots:
         QCOMPARE(backend.clickTarget(), QStringLiteral("any"));
     }
 
-    void emergencyShortcutCanBeChangedDisabledAndReset()
-    {
-        QTemporaryDir dir;
-        FakeSink sink;
-        Backend::Options options;
-        options.configPath = dir.filePath("config.json");
-        options.sink = &sink;
-        options.globalHotkeys = false;
-        Backend backend(options);
-        QVERIFY(backend.setEmergencyStopKey(Qt::Key_F10));
-        QCOMPARE(backend.emergencyStopShortcut(), QStringLiteral("F10"));
-        QCOMPARE(backend.addBinding(), 1);
-        QVERIFY(!backend.setBindingKey(1, Qt::Key_F10));
-        backend.setEmergencyStopEnabled(false);
-        QVERIFY(!backend.emergencyStopEnabled());
-        backend.resetEmergencyStopKey();
-        QCOMPARE(backend.emergencyStopShortcut(), QStringLiteral("F12"));
-    }
-
     void startStopShortcutCanBeChangedDisabledAndRejectConflicts()
     {
         QTemporaryDir dir;
@@ -1060,7 +1039,6 @@ private slots:
         QVERIFY(!backend.setBindingKey(1, Qt::Key_F10));
         QVERIFY(backend.addAutoKey() >= 0);
         QVERIFY(!backend.setAutoKey(0, Qt::Key_F10));
-        QVERIFY(!backend.setEmergencyStopKey(Qt::Key_F10));
 
         backend.setStartStopEnabled(false);
         QVERIFY(!backend.startStopEnabled());

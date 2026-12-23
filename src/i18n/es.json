@@ -91,5 +91,17 @@
   "Start/Stop shortcut registration failed: %1": "No se pudo registrar el atajo de iniciar/detener: %1",
   "Start/Stop shortcut saved.": "Se guardó el atajo de iniciar/detener.",
   "The Emergency Stop key conflicts with the Start/Stop shortcut.": "La tecla de parada de emergencia entra en conflicto con el atajo de iniciar/detener.",
-  "That key is reserved for the Start/Stop shortcut.": "Esa tecla está reservada para el atajo de iniciar/detener."
+  "That key is reserved for the Start/Stop shortcut.": "Esa tecla está reservada para el atajo de iniciar/detener.",
+  "clicks": "clicks",
+  "key presses": "key presses",
+  "steps run": "steps run",
+  "global": "global",
+  "Jitter": "Jitter",
+  "Feedback": "Feedback",
+  "Profile": "Profile",
+  "Sequence step %1": "Sequence step %1",
+  "Press a single key to press at this step.": "Press a single key to press at this step.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
+  "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
+  "Start or stop (global)": "Start or stop (global)"
 }

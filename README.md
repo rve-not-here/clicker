@@ -22,9 +22,10 @@ Key only types while Sober/Roblox is focused.
   so the Start/Stop shortcut confirms itself from any app.
 - Up to three bindable single-key global shortcuts for Auto Clicker. Each key
   is grabbed globally, so it takes over that key while Clicker is running.
-- A separate **Start/Stop** global shortcut (F11 by default) toggles the
-  selected mode from any app, including while the window is minimized.
-  **Emergency Stop** remains a separate stop-all shortcut.
+- A **Start/Stop** global shortcut (F11 by default) toggles the selected
+  mode from any app, including while the window is minimized. While anything
+  runs, the main button becomes a full-width **Stop** — the emergency stop —
+  and `clicker --emergency-stop` still stops all automation.
 - A compact floating window, centered instead of tiled on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
@@ -100,13 +101,14 @@ After installing, unplug and replug nothing — just log out and back in, or run
 ## Use
 
 Launch Clicker from the app launcher, or run `clicker`. It opens as a compact
-floating window centered on the screen: 390 px wide, 400 px tall for Auto
-Clicker and 330 px tall for Auto Key. Choose **Auto Clicker** or **Auto Key** in
-the header, then click **Start** or press **Space** to run the selected mode.
-Click **Stop** or press **Space** again to stop it. Switching modes stops the
-previous mode before the other can start.
+floating window centered on the screen: 408 px wide, with its height
+adapting to the mode (680 px for Auto Clicker, 548 px for Auto Key, 712 px
+for Sequence). Choose the mode in the header switch, then click **Start** or
+press **Space** to run it. Click **Stop** or press **Space** again to stop
+it; while anything runs, that button is the big red emergency stop. Switching
+modes stops the previous mode before the other can start.
 
-The window can be resized down to 360×300; if the content does not fit, the
+The window can be resized down to 372×340; if the content does not fit, the
 page scrolls.
 
 #### Auto Clicker
@@ -117,8 +119,8 @@ the window shows the remaining seconds, and **Cancel** (or **Space**) stops
 the countdown.
 
 The **Start/Stop Shortcut** defaults to **F11** and toggles the selected mode,
-even when Clicker is minimized. It can be rebound or disabled independently of
-**Emergency Stop**, which always stops both modes.
+even when Clicker is minimized. It can be rebound or disabled; the window's
+**Stop** button and `clicker --emergency-stop` always stop everything.
 
 **Custom Key Bindings** manages up to three single-key global shortcuts that
 start or stop Auto Clicker. The default is **F9**. Click **Set Key** and press
@@ -142,7 +144,7 @@ configured key per interval, cycling through the list in order.
 Auto Key only runs while the **Sober/Roblox** window is focused. If focus moves
 to any other window, key presses stop immediately and the status changes to
 **Waiting for Sober**. The custom Auto Clicker shortcuts are paused in Auto Key
-mode; the separate Start/Stop and Emergency Stop shortcuts remain available.
+mode; the separate Start/Stop shortcut remains available.
 Auto Key never grabs mouse buttons or performs invasive input monitoring.
 
 #### Sequence
@@ -217,7 +219,7 @@ there is none.
   `/dev/uinput`, the kernel's input injection interface. Nothing runs as root.
 - Auto Clicker's custom global shortcuts use Hyprland's runtime bindings on Wayland
   and XGrabKey on X11. They are paused automatically in Auto Key mode. The
-  separate Start/Stop and Emergency Stop shortcuts remain active. Other
+  separate Start/Stop shortcut remains active. Other
   Wayland compositors are reported as unavailable rather than pretending a
   shortcut works; bind `clicker --toggle` in the desktop's shortcut settings.
   Fixed position remains Hyprland-only.

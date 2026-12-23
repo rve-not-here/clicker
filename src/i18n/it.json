@@ -91,5 +91,17 @@
   "Start/Stop shortcut registration failed: %1": "Registrazione della scorciatoia Avvia/Arresta non riuscita: %1",
   "Start/Stop shortcut saved.": "Scorciatoia Avvia/Arresta salvata.",
   "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Il tasto Arresto di emergenza è in conflitto con la scorciatoia Avvia/Arresta.",
-  "That key is reserved for the Start/Stop shortcut.": "Questo tasto è riservato alla scorciatoia Avvia/Arresta."
+  "That key is reserved for the Start/Stop shortcut.": "Questo tasto è riservato alla scorciatoia Avvia/Arresta.",
+  "clicks": "clicks",
+  "key presses": "key presses",
+  "steps run": "steps run",
+  "global": "global",
+  "Jitter": "Jitter",
+  "Feedback": "Feedback",
+  "Profile": "Profile",
+  "Sequence step %1": "Sequence step %1",
+  "Press a single key to press at this step.": "Press a single key to press at this step.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
+  "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
+  "Start or stop (global)": "Start or stop (global)"
 }

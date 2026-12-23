@@ -47,15 +47,11 @@ Settings Settings::load(const QString &path) {
         const QString active = profiles.contains(wanted) ? wanted : profiles.firstKey();
         const Hotkey::Key startStop = settings.startStop;
         const bool startStopEnabled = settings.startStopEnabled;
-        const Hotkey::Key emergency = settings.emergencyStop;
-        const bool emergencyEnabled = settings.emergencyStopEnabled;
         settings = fromJson(profiles.value(active));
         settings.profiles = profiles;
         settings.activeProfile = active;
         settings.startStop = startStop;
         settings.startStopEnabled = startStopEnabled;
-        settings.emergencyStop = emergency;
-        settings.emergencyStopEnabled = emergencyEnabled;
     } else {
         settings.activeProfile = QStringLiteral("Default");
         settings.profiles.insert(settings.activeProfile, settings.toJson());
@@ -65,19 +61,18 @@ Settings Settings::load(const QString &path) {
         settings.startStop = Hotkey::Key{QStringLiteral("F11")};
     bool startStopEnabledDefault = true;
     if (!root.contains("startStopKey")) {
-        const QString emergencyKey = root.value("emergencyStopKey").toString(QStringLiteral("F12"));
+        // Configs from before Start/Stop replaced Emergency Stop may carry
+        // that old key; only its value matters here, to avoid enabling F11
+        // when it was already taken.
+        const QString legacyEmergencyKey = root.value("emergencyStopKey").toString(QStringLiteral("F12"));
         const auto conflictsWithDefault = [](const Hotkey::Key &key) {
             return key.valid() && key.key.compare(QStringLiteral("F11"), Qt::CaseInsensitive) == 0;
         };
-        startStopEnabledDefault = emergencyKey.compare(QStringLiteral("F11"), Qt::CaseInsensitive) != 0 &&
+        startStopEnabledDefault = legacyEmergencyKey.compare(QStringLiteral("F11"), Qt::CaseInsensitive) != 0 &&
                                   !std::any_of(settings.hotkeys.cbegin(), settings.hotkeys.cend(), conflictsWithDefault) &&
                                   !std::any_of(settings.autoKeys.cbegin(), settings.autoKeys.cend(), conflictsWithDefault);
     }
     settings.startStopEnabled = root.value("startStopEnabled").toBool(startStopEnabledDefault);
-    settings.emergencyStop = Hotkey::Key{root.value("emergencyStopKey").toString(QStringLiteral("F12"))};
-    if (!settings.emergencyStop.valid())
-        settings.emergencyStop = Hotkey::Key{QStringLiteral("F12")};
-    settings.emergencyStopEnabled = root.value("emergencyStopEnabled").toBool(true);
     settings.feedbackSound = root.value("feedbackSound").toBool(settings.feedbackSound);
     settings.feedbackNotify = root.value("feedbackNotify").toBool(settings.feedbackNotify);
     return settings;
@@ -246,8 +241,6 @@ bool Settings::save(const QString &path, QString *error) const {
     object.insert("activeProfile", activeProfile);
     object.insert("startStopKey", startStop.key);
     object.insert("startStopEnabled", startStopEnabled);
-    object.insert("emergencyStopKey", emergencyStop.key);
-    object.insert("emergencyStopEnabled", emergencyStopEnabled);
     object.insert("feedbackSound", feedbackSound);
     object.insert("feedbackNotify", feedbackNotify);
 

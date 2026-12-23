@@ -91,5 +91,17 @@
   "Start/Stop shortcut registration failed: %1": "Start/Stopp-Kürzel konnte nicht registriert werden: %1",
   "Start/Stop shortcut saved.": "Start/Stopp-Kürzel gespeichert.",
   "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Die Not-Aus-Taste steht in Konflikt mit dem Start/Stopp-Kürzel.",
-  "That key is reserved for the Start/Stop shortcut.": "Diese Taste ist für das Start/Stopp-Kürzel reserviert."
+  "That key is reserved for the Start/Stop shortcut.": "Diese Taste ist für das Start/Stopp-Kürzel reserviert.",
+  "clicks": "clicks",
+  "key presses": "key presses",
+  "steps run": "steps run",
+  "global": "global",
+  "Jitter": "Jitter",
+  "Feedback": "Feedback",
+  "Profile": "Profile",
+  "Sequence step %1": "Sequence step %1",
+  "Press a single key to press at this step.": "Press a single key to press at this step.",
+  "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
+  "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
+  "Start or stop (global)": "Start or stop (global)"
 }

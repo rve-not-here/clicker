@@ -42,8 +42,6 @@ struct Settings {
     bool feedbackNotify = false; // app-wide, not per profile
     Hotkey::Key startStop{QStringLiteral("F11")};
     bool startStopEnabled = true;
-    Hotkey::Key emergencyStop{QStringLiteral("F12")};
-    bool emergencyStopEnabled = true;
     QString activeProfile = QStringLiteral("Default");
     QMap<QString, QJsonObject> profiles;
 
