@@ -1,6 +1,6 @@
 # Maintainer: Vince Magallanes Camilo
 pkgname=clicker
-pkgver=1.3.0
+pkgver=1.3.1
 pkgrel=1
 pkgdesc="Autoclicker with global shortcuts for Hyprland and X11"
 arch=('x86_64' 'aarch64')
@@ -11,7 +11,7 @@ makedepends=('gcc' 'make')
 optdepends=('hyprland: Wayland global shortcuts and fixed-position support'
             'libnotify: desktop notifications for start/stop feedback')
 source=("$pkgname-$pkgver.tar.gz::https://github.com/rve-not-here/clicker/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('bf0eead2ba6ea94ecfd3824235e33f88debc7ae32eccf2c38b406d551ee1c0ac')
+sha256sums=('2758616239ed86e82b24754b8e5d7b9ccd2856af0d79ea82eab23ec2b12c0cf6')
 
 build() {
     cd "$srcdir/$pkgname-$pkgver"
