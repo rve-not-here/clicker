@@ -521,14 +521,6 @@ void Backend::resetStartStopKey() {
     setStartStopKey(Qt::Key_F11);
 }
 
-void Backend::emergencyStop()
-{
-    stopAll();
-    m_startTimer.stop();
-    m_positionWatch.stop();
-    setFeedback(tr("Automation stopped"));
-}
-
 bool Backend::applyHotkeys(const QList<Hotkey::Key> &keys, QString *error) {
     QList<Hotkey::Key> usable;
     for (const Hotkey::Key &key : keys)

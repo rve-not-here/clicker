@@ -22,10 +22,10 @@ Key only types while Sober/Roblox is focused.
   so the Start/Stop shortcut confirms itself from any app.
 - Up to three bindable single-key global shortcuts for Auto Clicker. Each key
   is grabbed globally, so it takes over that key while Clicker is running.
-- A **Start/Stop** global shortcut (F11 by default) toggles the selected
-  mode from any app, including while the window is minimized. While anything
-  runs, the main button becomes a full-width **Stop** — the emergency stop —
-  and `clicker --emergency-stop` still stops all automation.
+- One **Start/Stop** action: the main button (accent **Start**, red **Stop**
+  while running) and a customizable global shortcut (F11 by default) toggle
+  the selected mode from any app, including while the window is minimized.
+  The shortcut is rebound in Settings.
 - A compact floating window, centered instead of tiled on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
@@ -101,15 +101,15 @@ After installing, unplug and replug nothing — just log out and back in, or run
 ## Use
 
 Launch Clicker from the app launcher, or run `clicker`. It opens as a compact
-floating window centered on the screen: 408 px wide, with its height
-adapting to the mode (680 px for Auto Clicker, 548 px for Auto Key, 712 px
-for Sequence). Choose the mode in the header switch, then click **Start** or
-press **Space** to run it. Click **Stop** or press **Space** again to stop
-it; while anything runs, that button is the big red emergency stop. Switching
-modes stops the previous mode before the other can start.
+floating window centered on the screen: a landscape two-column window,
+780×540 by default (control column on the left, the selected mode's settings
+on the right). Choose the mode in the left column's switch, then click
+**Start** or press **Space** to run it. Click **Stop** or press **Space**
+again to stop it. Switching modes stops the previous mode before the other
+can start. Shortcut bindings, start/stop feedback, and profiles live in
+**Settings** (the gear in the header), not on the main screen.
 
-The window can be resized down to 372×340; if the content does not fit, the
-page scrolls.
+The window can be resized down to 680×420; overflowing lists scroll.
 
 #### Auto Clicker
 
@@ -118,9 +118,10 @@ limit or leave it unlimited. **Delay** adds a countdown before the first click;
 the window shows the remaining seconds, and **Cancel** (or **Space**) stops
 the countdown.
 
-The **Start/Stop Shortcut** defaults to **F11** and toggles the selected mode,
-even when Clicker is minimized. It can be rebound or disabled; the window's
-**Stop** button and `clicker --emergency-stop` always stop everything.
+The **Start/Stop Shortcut** (in Settings; the gear in the header) defaults
+to **F11** and toggles the selected mode, even when Clicker is minimized. It
+can be rebound or disabled, and the key is persisted; a key already used by
+another binding is rejected so registrations never collide.
 
 **Custom Key Bindings** manages up to three single-key global shortcuts that
 start or stop Auto Clicker. The default is **F9**. Click **Set Key** and press
@@ -195,7 +196,6 @@ clicker            # open the window (or raise the running one)
 clicker --toggle   # start or stop the selected mode
 clicker --start    # start the selected mode
 clicker --stop     # stop the selected mode
-clicker --emergency-stop  # stop all automation and release virtual inputs
 clicker --show     # bring the window back, launching it if needed
 clicker --status   # print the running instance's state as JSON
 ```

@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Start/Stopp-Tastenkürzel",
   "Set Start/Stop Key": "Start/Stopp-Taste festlegen",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Schaltet den ausgewählten Modus in jeder App um, auch wenn Clicker minimiert ist.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Eigene Tastenkürzel sind im Auto-Taste-Modus pausiert; Start/Stopp und Not-Aus funktionieren weiterhin.",
   "Press a single key to start or stop the selected mode from any app.": "Drücken Sie eine einzelne Taste, um den ausgewählten Modus in jeder App zu starten oder zu stoppen.",
   "That key cannot be used as a Start/Stop shortcut.": "Diese Taste kann nicht als Start/Stopp-Kürzel verwendet werden.",
   "Start/Stop shortcut conflicts with another key binding.": "Das Start/Stopp-Kürzel steht in Konflikt mit einer anderen Tastenbelegung.",
   "Start/Stop shortcut registration failed: %1": "Start/Stopp-Kürzel konnte nicht registriert werden: %1",
   "Start/Stop shortcut saved.": "Start/Stopp-Kürzel gespeichert.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Die Not-Aus-Taste steht in Konflikt mit dem Start/Stopp-Kürzel.",
   "That key is reserved for the Start/Stop shortcut.": "Diese Taste ist für das Start/Stopp-Kürzel reserviert.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

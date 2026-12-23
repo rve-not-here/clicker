@@ -61,16 +61,12 @@ Settings Settings::load(const QString &path) {
         settings.startStop = Hotkey::Key{QStringLiteral("F11")};
     bool startStopEnabledDefault = true;
     if (!root.contains("startStopKey")) {
-        // Configs from before Start/Stop replaced Emergency Stop may carry
-        // that old key; only its value matters here, to avoid enabling F11
-        // when it was already taken.
-        const QString legacyEmergencyKey = root.value("emergencyStopKey").toString(QStringLiteral("F12"));
         const auto conflictsWithDefault = [](const Hotkey::Key &key) {
             return key.valid() && key.key.compare(QStringLiteral("F11"), Qt::CaseInsensitive) == 0;
         };
-        startStopEnabledDefault = legacyEmergencyKey.compare(QStringLiteral("F11"), Qt::CaseInsensitive) != 0 &&
-                                  !std::any_of(settings.hotkeys.cbegin(), settings.hotkeys.cend(), conflictsWithDefault) &&
-                                  !std::any_of(settings.autoKeys.cbegin(), settings.autoKeys.cend(), conflictsWithDefault);
+        startStopEnabledDefault =
+            !std::any_of(settings.hotkeys.cbegin(), settings.hotkeys.cend(), conflictsWithDefault) &&
+            !std::any_of(settings.autoKeys.cbegin(), settings.autoKeys.cend(), conflictsWithDefault);
     }
     settings.startStopEnabled = root.value("startStopEnabled").toBool(startStopEnabledDefault);
     settings.feedbackSound = root.value("feedbackSound").toBool(settings.feedbackSound);

@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Start/stop-genvej",
   "Set Start/Stop Key": "Vælg start/stop-tast",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Skifter den valgte tilstand fra alle programmer, også når Clicker er minimeret.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Brugerdefinerede genveje er sat på pause i Auto Key-tilstand; Start/Stop og Nødstop virker stadig.",
   "Press a single key to start or stop the selected mode from any app.": "Tryk på en enkelt tast for at starte eller stoppe den valgte tilstand fra alle programmer.",
   "That key cannot be used as a Start/Stop shortcut.": "Tasten kan ikke bruges som start/stop-genvej.",
   "Start/Stop shortcut conflicts with another key binding.": "Start/stop-genvejen er i konflikt med en anden tastetilknytning.",
   "Start/Stop shortcut registration failed: %1": "Registrering af start/stop-genvejen mislykkedes: %1",
   "Start/Stop shortcut saved.": "Start/stop-genvejen er gemt.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Nødstoptasten er i konflikt med start/stop-genvejen.",
   "That key is reserved for the Start/Stop shortcut.": "Tasten er reserveret til start/stop-genvejen.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

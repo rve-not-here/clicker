@@ -156,9 +156,6 @@ public:
     Q_INVOKABLE bool setStartStopKey(int key);
     Q_INVOKABLE void setStartStopEnabled(bool enabled);
     Q_INVOKABLE void resetStartStopKey();
-    // Stops every mode and releases the virtual inputs. Kept as the
-    // --emergency-stop command's target; there is no separate shortcut.
-    Q_INVOKABLE void emergencyStop();
     Q_INVOKABLE void captureCursor();
     Q_INVOKABLE void prepareFloatingWindow();
     Q_INVOKABLE void resizeFloatingWindow(int width, int height);

@@ -6,39 +6,43 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 408
-    height: 680
-    minimumWidth: 372
-    minimumHeight: 340
+    width: 780
+    height: 540
+    minimumWidth: 680
+    minimumHeight: 420
     visible: true
     flags: Qt.Tool
     title: qsTr("Clicker")
-    color: win.bg
+    color: "#0a0b0e"
 
     Material.theme: Material.Dark
     Material.accent: theme.accent
 
-    // Design tokens: near-black surfaces, hairline borders, one accent
-    // (the Omarchy theme color) reserved for the primary action and focus.
-    readonly property color bg: "#0a0a0c"
-    readonly property color surface: "#131316"
-    readonly property color raised: "#1c1c20"
-    readonly property color inset: "#0e0e10"
-    readonly property color line: "#25252b"
-    readonly property color lineStrong: "#36363f"
-    readonly property color fg: "#f5f5f7"
-    readonly property color muted: "#a3a3ad"
-    readonly property color faint: "#6d6d77"
+    // Soft-glass tokens: translucent white surfaces layered over a dark
+    // gradient, hairline white borders, and the desktop accent (muted
+    // blue-gray under Omarchy themes) reserved for the primary action.
+    readonly property color accent: theme.accent
+    readonly property color surface: Qt.rgba(1, 1, 1, 0.055)
+    readonly property color raised: Qt.rgba(1, 1, 1, 0.09)
+    readonly property color inset: Qt.rgba(0, 0, 0, 0.32)
+    readonly property color solidSurface: "#121317"
+    readonly property color solidRaised: "#191a1f"
+    readonly property color line: Qt.rgba(1, 1, 1, 0.10)
+    readonly property color lineStrong: Qt.rgba(1, 1, 1, 0.18)
+    readonly property color fg: "#f5f6f8"
+    readonly property color muted: "#a7abb5"
+    readonly property color faint: "#6f7480"
     readonly property color green: "#4cc38a"
     readonly property color red: "#e5484d"
     readonly property color amber: "#d9b45a"
-    readonly property int cardRadius: Math.min(12, Math.max(8, theme.radius > 0 ? theme.radius : 10))
+    readonly property int cardRadius: Math.min(16, Math.max(10, theme.radius > 0 ? theme.radius + 4 : 12))
 
     property bool capturing: false
     property int captureIndex: -1
     property string captureKind: "shortcut"
     property string profileAction: "create"
     property bool helpVisible: false
+    property bool settingsVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
                                 || limitField.activeFocus || delayField.activeFocus
                                 || keyIntervalField.activeFocus
@@ -76,8 +80,8 @@ ApplicationWindow {
     readonly property bool canStart: backend.keying || backend.sequencing || backend.mode === "clicker"
                                      || (backend.mode === "sequence" && backend.sequenceSteps.length > 0)
                                      || (backend.autoKeyAvailable && backend.autoKeys.length > 0)
-    // The big button is the emergency stop too: while anything runs it is a
-    // full-width red Stop, reachable with Space or the global shortcut.
+    // The one primary action: Start when idle, Stop while anything runs,
+    // Cancel during the countdown. Space and the global shortcut toggle it too.
     readonly property bool busy: backend.running
     readonly property string summaryText: backend.mode === "clicker"
                                           ? backend.interval + " " + qsTr("ms") + " · "
@@ -90,15 +94,6 @@ ApplicationWindow {
                                           : qsTr("Click Sequence") + " · " + backend.sequenceSteps.length
 
     property real lastPulse: 0
-
-    function desiredHeight() {
-        return backend.mode === "key" ? 548 : backend.mode === "sequence" ? 712 : 680
-    }
-
-    function applyModeSize() {
-        height = desiredHeight()
-        backend.resizeFloatingWindow(width, height)
-    }
 
     function pulseCounter() {
         const now = Date.now()
@@ -177,13 +172,10 @@ ApplicationWindow {
 
     Connections {
         target: backend
-        function onModeChanged() { win.applyModeSize() }
         function onClicksChanged() { win.pulseCounter() }
         function onKeyPressesChanged() { win.pulseCounter() }
         function onSequenceActionsChanged() { win.pulseCounter() }
     }
-
-    Component.onCompleted: applyModeSize()
 
     // --- Shared components -------------------------------------------------
 
@@ -325,7 +317,7 @@ ApplicationWindow {
         Rectangle {
             anchors.fill: parent
             radius: 9
-            color: control.checked ? theme.accent : (area.containsMouse ? "#2b2b31" : "#232329")
+            color: control.checked ? theme.accent : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.10))
             border.width: 1
             border.color: control.checked ? theme.accent : win.lineStrong
             Behavior on color { ColorAnimation { duration: 130 } }
@@ -430,7 +422,8 @@ ApplicationWindow {
         id: card
         default property alias content: cardCol.data
         Layout.fillWidth: true
-        implicitHeight: cardCol.implicitHeight + 24
+        Layout.minimumWidth: 0
+        implicitHeight: cardCol.implicitHeight + 28
         color: win.surface
         radius: win.cardRadius
         border.width: 1
@@ -439,8 +432,8 @@ ApplicationWindow {
         ColumnLayout {
             id: cardCol
             anchors.fill: parent
-            anchors.margins: 12
-            spacing: 7
+            anchors.margins: 14
+            spacing: 8
         }
     }
 
@@ -497,6 +490,7 @@ ApplicationWindow {
                     id: segButton
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumWidth: 0
                     focusPolicy: Qt.NoFocus
                     flat: true
                     padding: 0
@@ -553,7 +547,7 @@ ApplicationWindow {
             padding: 2
 
             background: Rectangle {
-                color: win.raised
+                color: win.solidRaised
                 radius: 8
                 border.width: 1
                 border.color: win.lineStrong
@@ -583,7 +577,7 @@ ApplicationWindow {
             }
             background: Rectangle {
                 radius: 5
-                color: comboItem.highlighted ? win.line : "transparent"
+                color: comboItem.highlighted ? win.raised : "transparent"
             }
             highlighted: combo.highlightedIndex === index
         }
@@ -611,422 +605,522 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        enabled: win.capturing || win.helpVisible
+        enabled: win.capturing || win.helpVisible || win.settingsVisible
         onActivated: {
             win.cancelCapture()
             win.helpVisible = false
+            win.settingsVisible = false
         }
     }
 
-    // The page scrolls only when the window is shorter than the content
-    // (small screens, or a long sequence), never at the preferred size.
-    Flickable {
-        id: page
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.margins: 12
-        contentWidth: width
-        contentHeight: Math.max(height, pageContent.implicitHeight)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+    // Backdrop: layered dark gradient with a faint accent glow.
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop { position: 0; color: "#15171e" }
+            GradientStop { position: 1; color: "#0a0b0e" }
+        }
+    }
+    Rectangle {
+        width: 620
+        height: 620
+        radius: 310
+        x: parent.width - 380
+        y: -380
+        color: win.accent
+        opacity: 0.05
+    }
+    Rectangle {
+        width: 380
+        height: 380
+        radius: 190
+        x: parent.width - 260
+        y: -260
+        color: win.accent
+        opacity: 0.04
+    }
 
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 16
+        spacing: 12
 
-        ColumnLayout {
-            id: pageContent
-            x: (page.width - width) / 2
-            y: 0
-            width: page.width
-            spacing: 10
+        // Header
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
 
-            // Header
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            Rectangle {
+                Layout.preferredWidth: 26
+                Layout.preferredHeight: 26
+                radius: 7
+                color: theme.accent
 
-                Rectangle {
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 26
-                    radius: 7
-                    color: theme.accent
+                Shape {
+                    anchors.centerIn: parent
+                    width: 15
+                    height: 15
 
-                    Shape {
-                        anchors.centerIn: parent
-                        width: 15
-                        height: 15
-
-                        ShapePath {
-                            strokeWidth: 0
-                            fillColor: theme.accentForeground
-                            startX: 3; startY: 1
-                            PathLine { x: 13; y: 8 }
-                            PathLine { x: 8.2; y: 9.4 }
-                            PathLine { x: 10.2; y: 14 }
-                            PathLine { x: 7.6; y: 14.8 }
-                            PathLine { x: 5.6; y: 10.4 }
-                            PathLine { x: 3.2; y: 12.4 }
-                            PathLine { x: 3; y: 1 }
-                        }
+                    ShapePath {
+                        strokeWidth: 0
+                        fillColor: theme.accentForeground
+                        startX: 3; startY: 1
+                        PathLine { x: 13; y: 8 }
+                        PathLine { x: 8.2; y: 9.4 }
+                        PathLine { x: 10.2; y: 14 }
+                        PathLine { x: 7.6; y: 14.8 }
+                        PathLine { x: 5.6; y: 10.4 }
+                        PathLine { x: 3.2; y: 12.4 }
+                        PathLine { x: 3; y: 1 }
                     }
+                }
+            }
+            Label {
+                text: qsTr("Clicker")
+                color: win.fg
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+            Item { Layout.fillWidth: true }
+            IconButton {
+                text: "⚙"
+                tip: qsTr("Settings")
+                visible: !win.settingsVisible
+                onClicked: win.settingsVisible = true
+            }
+            TextButton {
+                text: qsTr("Done")
+                visible: win.settingsVisible
+                onClicked: win.settingsVisible = false
+            }
+            IconButton {
+                text: "?"
+                tip: qsTr("Keyboard shortcuts")
+                onClicked: win.helpVisible = !win.helpVisible
+            }
+        }
+
+        // Error banner
+        Rectangle {
+            Layout.fillWidth: true
+            visible: backend.error.length > 0
+            implicitHeight: errorRow.implicitHeight + 16
+            color: Qt.rgba(0.85, 0.28, 0.30, 0.12)
+            radius: 8
+            border.width: 1
+            border.color: Qt.rgba(0.85, 0.28, 0.30, 0.30)
+
+            RowLayout {
+                id: errorRow
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 6
+
+                Label {
+                    text: "!"
+                    color: "#ff8f8f"
+                    font.pixelSize: 12
+                    font.weight: Font.Bold
                 }
                 Label {
-                    text: qsTr("Clicker")
-                    color: win.fg
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
+                    text: backend.error
+                    color: "#ffb4b4"
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
                 }
-                Item { Layout.fillWidth: true }
                 IconButton {
-                    text: "?"
-                    tip: qsTr("Keyboard shortcuts")
-                    onClicked: win.helpVisible = !win.helpVisible
+                    text: "×"
+                    tip: qsTr("Dismiss")
+                    onClicked: backend.clearError()
                 }
             }
+        }
 
-            // Mode switch
-            Segmented {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 34
-                options: [qsTr("Auto Clicker"), qsTr("Auto Key"), qsTr("Sequence")]
-                currentIndex: backend.mode === "key" ? 1 : backend.mode === "sequence" ? 2 : 0
-                onActivated: index => backend.setMode(["clicker", "key", "sequence"][index])
-            }
+        // Main view: control column + mode settings column.
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 12
+            visible: !win.settingsVisible
 
-            // Hero: status, counter, and the one primary action.
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: heroCol.implicitHeight + 26
-                color: win.surface
-                radius: win.cardRadius
-                border.width: 1
-                border.color: win.statusKind === "running" ? "#2c4a3a" : win.line
+            ColumnLayout {
+                Layout.preferredWidth: 292
+                Layout.minimumWidth: 292
+                Layout.maximumWidth: 292
+                Layout.fillHeight: true
+                spacing: 10
 
-                Behavior on border.color { ColorAnimation { duration: 200 } }
+                Segmented {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 34
+                    options: [qsTr("Auto Clicker"), qsTr("Auto Key"), qsTr("Sequence")]
+                    currentIndex: backend.mode === "key" ? 1 : backend.mode === "sequence" ? 2 : 0
+                    onActivated: index => backend.setMode(["clicker", "key", "sequence"][index])
+                }
 
-                ColumnLayout {
-                    id: heroCol
-                    anchors.fill: parent
-                    anchors.margins: 13
-                    spacing: 7
+                // Hero: status, counter, and the one primary action.
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: win.surface
+                    radius: win.cardRadius
+                    border.width: 1
+                    border.color: win.statusKind === "running" ? Qt.rgba(0.30, 0.76, 0.54, 0.38) : win.line
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
+                    Behavior on border.color { ColorAnimation { duration: 200 } }
 
-                        Rectangle {
-                            Layout.preferredWidth: 7
-                            Layout.preferredHeight: 7
-                            radius: 3.5
-                            color: win.statusColor
-                            opacity: win.statusKind === "running" ? 1 : 0.85
-
-                            SequentialAnimation {
-                                running: win.statusKind === "running"
-                                loops: Animation.Infinite
-                                NumberAnimation { target: parent; property: "opacity"; from: 1; to: 0.45; duration: 750; easing.type: Easing.InOutQuad }
-                                NumberAnimation { target: parent; property: "opacity"; from: 0.45; to: 1; duration: 750; easing.type: Easing.InOutQuad }
-                            }
-                        }
-                        Label {
-                            text: win.statusText
-                            color: win.statusColor
-                            font.pixelSize: 12
-                            font.weight: Font.DemiBold
-
-                            Behavior on color { ColorAnimation { duration: 180 } }
-                        }
-                        Item { Layout.fillWidth: true }
-                        Label {
-                            text: win.summaryText
-                            color: win.faint
-                            font.pixelSize: 11
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 16
                         spacing: 8
 
-                        Label {
-                            id: counterLabel
-                            text: win.countValue.toLocaleString(Qt.locale(), 'f', 0)
-                            color: win.fg
-                            font.pixelSize: 38
-                            font.weight: Font.DemiBold
-                            transformOrigin: Item.Center
-                        }
-                        Label {
-                            text: win.countCaption
-                            color: win.faint
-                            font.pixelSize: 12
-                            Layout.alignment: Qt.AlignBottom
-                            bottomPadding: 7
-                        }
-                    }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
 
-                    SequentialAnimation {
-                        id: counterPulse
-                        NumberAnimation { target: counterLabel; property: "scale"; to: 1.05; duration: 70; easing.type: Easing.OutCubic }
-                        NumberAnimation { target: counterLabel; property: "scale"; to: 1.0; duration: 110; easing.type: Easing.OutCubic }
-                    }
+                            Rectangle {
+                                Layout.preferredWidth: 7
+                                Layout.preferredHeight: 7
+                                radius: 3.5
+                                color: win.statusColor
+                                opacity: win.statusKind === "running" ? 1 : 0.85
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 4
-                        radius: 2
-                        color: win.inset
-                        visible: win.showLimit
+                                SequentialAnimation {
+                                    running: win.statusKind === "running"
+                                    loops: Animation.Infinite
+                                    NumberAnimation { target: parent; property: "opacity"; from: 1; to: 0.45; duration: 750; easing.type: Easing.InOutQuad }
+                                    NumberAnimation { target: parent; property: "opacity"; from: 0.45; to: 1; duration: 750; easing.type: Easing.InOutQuad }
+                                }
+                            }
+                            Label {
+                                text: win.statusText
+                                color: win.statusColor
+                                font.pixelSize: 12
+                                font.weight: Font.DemiBold
 
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: parent.height
-                            radius: 2
-                            color: theme.accent
-                            width: parent.width * win.limitFrac
-
-                            Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 4
-                        radius: 2
-                        color: win.inset
-                        visible: backend.starting
-
-                        Rectangle {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: parent.height
-                            radius: 2
-                            color: theme.accent
-                            width: parent.width * win.countdownFrac
-
-                            Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.Linear } }
-                        }
-                    }
-
-                    Button {
-                        id: startButton
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 46
-                        focusPolicy: Qt.NoFocus
-                        padding: 0
-                        enabled: win.canStart
-                        opacity: enabled ? 1 : 0.55
-                        scale: pressed && enabled ? 0.985 : 1.0
-                        onClicked: backend.toggle()
-
-                        Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-
-                        readonly property color baseColor: win.busy
-                                                           ? (backend.starting ? win.raised : win.red)
-                                                           : theme.accent
-                        readonly property color labelColor: !enabled ? win.faint
-                                                           : win.busy
-                                                             ? (backend.starting ? theme.accent : "#ffffff")
-                                                             : theme.accentForeground
-
-                        background: Rectangle {
-                            radius: 10
-                            color: startButton.enabled
-                                   ? (startButton.hovered ? Qt.lighter(startButton.baseColor, 1.08) : startButton.baseColor)
-                                   : win.raised
-                            border.width: backend.starting ? 1.5 : (startButton.enabled ? 0 : 1)
-                            border.color: backend.starting ? theme.accent : win.line
-
-                            Behavior on color { ColorAnimation { duration: 150 } }
+                                Behavior on color { ColorAnimation { duration: 180 } }
+                            }
+                            Item { Layout.fillWidth: true }
+                            Label {
+                                text: win.summaryText
+                                color: win.faint
+                                font.pixelSize: 11
+                            }
                         }
 
-                        contentItem: RowLayout {
+                        Item { Layout.fillHeight: true }
+
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
                             spacing: 8
 
-                            Text {
-                                Layout.alignment: Qt.AlignVCenter
-                                text: win.busy ? "■" : "▶"
-                                color: startButton.labelColor
-                                font.pixelSize: 12
-                            }
-                            Text {
-                                Layout.alignment: Qt.AlignVCenter
-                                text: win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
-                                               : qsTr("Start")
-                                color: startButton.labelColor
-                                font.pixelSize: 15
+                            Label {
+                                id: counterLabel
+                                text: win.countValue.toLocaleString(Qt.locale(), 'f', 0)
+                                color: win.fg
+                                font.pixelSize: 42
                                 font.weight: Font.DemiBold
+                                transformOrigin: Item.Center
+                            }
+                            Label {
+                                text: win.countCaption
+                                color: win.faint
+                                font.pixelSize: 12
+                                Layout.alignment: Qt.AlignBottom
+                                bottomPadding: 8
                             }
                         }
-                    }
 
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
+                        SequentialAnimation {
+                            id: counterPulse
+                            NumberAnimation { target: counterLabel; property: "scale"; to: 1.05; duration: 70; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: counterLabel; property: "scale"; to: 1.0; duration: 110; easing.type: Easing.OutCubic }
+                        }
 
-                        KeyCap { capText: "Space" }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 4
+                            radius: 2
+                            color: win.inset
+                            visible: win.showLimit
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: parent.height
+                                radius: 2
+                                color: theme.accent
+                                width: parent.width * win.limitFrac
+
+                                Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 4
+                            radius: 2
+                            color: win.inset
+                            visible: backend.starting
+
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: parent.height
+                                radius: 2
+                                color: theme.accent
+                                width: parent.width * win.countdownFrac
+
+                                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.Linear } }
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        Button {
+                            id: startButton
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 48
+                            focusPolicy: Qt.NoFocus
+                            padding: 0
+                            enabled: win.canStart
+                            opacity: enabled ? 1 : 0.55
+                            scale: pressed && enabled ? 0.985 : 1.0
+                            onClicked: backend.toggle()
+
+                            Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+
+                            readonly property color baseColor: win.busy
+                                                               ? (backend.starting ? win.raised : win.red)
+                                                               : theme.accent
+                            readonly property color labelColor: !enabled ? win.faint
+                                                               : win.busy
+                                                                 ? (backend.starting ? theme.accent : "#ffffff")
+                                                                 : theme.accentForeground
+
+                            background: Rectangle {
+                                radius: 10
+                                color: startButton.enabled
+                                       ? (startButton.hovered ? Qt.lighter(startButton.baseColor, 1.08) : startButton.baseColor)
+                                       : win.raised
+                                border.width: backend.starting ? 1.5 : (startButton.enabled ? 0 : 1)
+                                border.color: backend.starting ? theme.accent : win.line
+
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                            }
+
+                            contentItem: RowLayout {
+                                spacing: 8
+
+                                Text {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: win.busy ? "■" : "▶"
+                                    color: startButton.labelColor
+                                    font.pixelSize: 12
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    text: win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
+                                                   : qsTr("Start")
+                                    color: startButton.labelColor
+                                    font.pixelSize: 15
+                                    font.weight: Font.DemiBold
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            spacing: 6
+
+                            KeyCap { capText: "Space" }
+                            Label {
+                                text: qsTr("Start or stop")
+                                color: win.faint
+                                font.pixelSize: 10
+                            }
+                            Label {
+                                visible: backend.startStopEnabled
+                                text: "·"
+                                color: win.faint
+                                font.pixelSize: 10
+                            }
+                            KeyCap {
+                                visible: backend.startStopEnabled
+                                capText: backend.startStopShortcut
+                            }
+                            Label {
+                                visible: backend.startStopEnabled
+                                text: qsTr("global")
+                                color: win.faint
+                                font.pixelSize: 10
+                            }
+                        }
+
                         Label {
-                            text: qsTr("Start or stop")
-                            color: win.faint
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            visible: backend.feedback.length > 0
+                            text: backend.feedback
+                            color: win.green
                             font.pixelSize: 10
                         }
-                        Label {
-                            visible: backend.startStopEnabled
-                            text: "·"
-                            color: win.faint
-                            font.pixelSize: 10
-                        }
-                        KeyCap {
-                            visible: backend.startStopEnabled
-                            capText: backend.startStopShortcut
-                        }
-                        Label {
-                            visible: backend.startStopEnabled
-                            text: qsTr("global")
-                            color: win.faint
-                            font.pixelSize: 10
-                        }
-                    }
-                }
-            }
-
-            // Error banner
-            Rectangle {
-                Layout.fillWidth: true
-                visible: backend.error.length > 0
-                implicitHeight: errorRow.implicitHeight + 16
-                color: "#211114"
-                radius: 8
-                border.width: 1
-                border.color: "#4a2326"
-
-                RowLayout {
-                    id: errorRow
-                    anchors.fill: parent
-                    anchors.margins: 8
-                    spacing: 6
-
-                    Label {
-                        text: "!"
-                        color: "#ff8f8f"
-                        font.pixelSize: 12
-                        font.weight: Font.Bold
-                    }
-                    Label {
-                        text: backend.error
-                        color: "#ffb4b4"
-                        font.pixelSize: 11
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
-                    IconButton {
-                        text: "×"
-                        tip: qsTr("Dismiss")
-                        onClicked: backend.clearError()
                     }
                 }
             }
 
             // Auto Clicker settings
             Card {
+                Layout.fillHeight: true
                 visible: backend.mode === "clicker"
 
-                RowLayout {
+                Flickable {
                     Layout.fillWidth: true
-                    spacing: 8
+                    Layout.fillHeight: true
+                    contentWidth: width
+                    contentHeight: clickerCol.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
-                    RowLabel { text: qsTr("Interval") }
-                    NumberField {
-                        id: intervalField
-                        value: backend.interval
-                        from: 1
-                        to: 60000
-                        onCommitted: backend.setInterval(amount)
-                    }
-                    Label { text: qsTr("ms"); color: win.faint; font.pixelSize: 11 }
-                    Item { Layout.fillWidth: true }
-                    Badge {
-                        visible: backend.interval > 0
-                        badgeText: win.rateText(backend.interval)
-                    }
-                }
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
+                    ColumnLayout {
+                        id: clickerCol
+                        width: parent.width
+                        spacing: 8
 
-                    RowLabel { text: qsTr("Jitter") }
-                    NumberField {
-                        id: jitterField
-                        value: backend.jitter
-                        from: 0
-                        to: 60000
-                        onCommitted: backend.setJitter(amount)
-                    }
-                    Label { text: qsTr("ms"); color: win.faint; font.pixelSize: 11 }
-                    Item { Layout.fillWidth: true }
-                    Label {
-                        text: qsTr("Random extra delay")
-                        color: win.faint
-                        font.pixelSize: 10
-                    }
-                }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: win.width >= 730 ? 2 : 1
+                            rowSpacing: 8
+                            columnSpacing: 18
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    RowLabel { text: qsTr("Button") }
-                    Segmented {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        radius: 7
-                        options: [qsTr("Left"), qsTr("Right"), qsTr("Middle")]
-                        currentIndex: backend.button === "left" ? 0 : backend.button === "right" ? 1 : 2
-                        onActivated: index => backend.setButton(["left", "right", "middle"][index])
-                    }
-                }
+                        Layout.minimumWidth: 0
+                        Layout.alignment: Qt.AlignTop
+                        spacing: 8
 
-                RowLayout {
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Interval"); Layout.preferredWidth: 64 }
+                            NumberField {
+                                id: intervalField
+                                value: backend.interval
+                                from: 1
+                                to: 60000
+                                onCommitted: backend.setInterval(amount)
+                            }
+                            Label { text: qsTr("ms"); color: win.faint; font.pixelSize: 11 }
+                            Item { Layout.fillWidth: true }
+                            Badge {
+                                visible: backend.interval > 0
+                                badgeText: win.rateText(backend.interval)
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Jitter"); Layout.preferredWidth: 64 }
+                            NumberField {
+                                id: jitterField
+                                value: backend.jitter
+                                from: 0
+                                to: 60000
+                                onCommitted: backend.setJitter(amount)
+                            }
+                            Label { text: qsTr("ms"); color: win.faint; font.pixelSize: 11 }
+                            Item { Layout.fillWidth: true }
+                            Label {
+                                text: "±"
+                                color: win.faint
+                                font.pixelSize: 12
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Button"); Layout.preferredWidth: 64 }
+                            Segmented {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                Layout.preferredHeight: 28
+                                radius: 7
+                                options: [qsTr("Left"), qsTr("Right"), qsTr("Middle")]
+                                currentIndex: backend.button === "left" ? 0 : backend.button === "right" ? 1 : 2
+                                onActivated: index => backend.setButton(["left", "right", "middle"][index])
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Double click"); Layout.preferredWidth: 64 }
+                            Toggle {
+                                checked: backend.doubleClick
+                                onClicked: backend.setDoubleClick(!backend.doubleClick)
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.alignment: Qt.AlignTop
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Limit"); Layout.preferredWidth: 64 }
+                            NumberField {
+                                id: limitField
+                                value: backend.limit
+                                from: 0
+                                to: 1000000
+                                onCommitted: backend.setLimit(amount)
+                            }
+                            Label {
+                                text: qsTr("0 = no limit")
+                                color: win.faint
+                                font.pixelSize: 10
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLabel { text: qsTr("Delay"); Layout.preferredWidth: 64 }
+                            NumberField {
+                                id: delayField
+                                value: backend.delay
+                                from: 0
+                                to: 60
+                                onCommitted: backend.setDelay(amount)
+                            }
+                            Label { text: qsTr("s"); color: win.faint; font.pixelSize: 11 }
+                        }
+                    }
+                        }
+
+                Label {
                     Layout.fillWidth: true
-                    spacing: 8
-
-                    RowLabel { text: qsTr("Double click") }
-                    Toggle {
-                        checked: backend.doubleClick
-                        onClicked: backend.setDoubleClick(!backend.doubleClick)
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    RowLabel { text: qsTr("Limit") }
-                    NumberField {
-                        id: limitField
-                        value: backend.limit
-                        from: 0
-                        to: 1000000
-                        onCommitted: backend.setLimit(amount)
-                    }
-                    Label {
-                        text: qsTr("0 = no limit")
-                        color: win.faint
-                        font.pixelSize: 10
-                    }
-                    Item { Layout.fillWidth: true }
-                    Label { text: qsTr("Delay"); color: win.muted; font.pixelSize: 12 }
-                    NumberField {
-                        id: delayField
-                        value: backend.delay
-                        from: 0
-                        to: 60
-                        onCommitted: backend.setDelay(amount)
-                    }
-                    Label { text: qsTr("s"); color: win.faint; font.pixelSize: 11 }
+                    visible: backend.clickTarget === "sober" && !backend.autoKeyAvailable
+                    text: qsTr("Sober-only clicking is paused because focus detection is unavailable.")
+                    color: win.amber
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
                 }
 
                 Divider { }
@@ -1035,7 +1129,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     spacing: 8
 
-                    RowLabel { text: qsTr("Position") }
+                    RowLabel { text: qsTr("Position"); Layout.preferredWidth: 70 }
                     Toggle {
                         checked: backend.fixedPosition
                         onClicked: backend.setFixedPosition(!backend.fixedPosition)
@@ -1043,7 +1137,7 @@ ApplicationWindow {
                     Label { text: qsTr("Fixed"); color: win.fg; font.pixelSize: 12 }
                     NumberField {
                         id: xField
-                        Layout.preferredWidth: 52
+                        Layout.preferredWidth: 56
                         value: backend.positionX
                         from: -100000
                         to: 100000
@@ -1053,7 +1147,7 @@ ApplicationWindow {
                     }
                     NumberField {
                         id: yField
-                        Layout.preferredWidth: 52
+                        Layout.preferredWidth: 56
                         value: backend.positionY
                         from: -100000
                         to: 100000
@@ -1082,18 +1176,13 @@ ApplicationWindow {
                         onActivated: backend.setClickTarget(index === 1 ? "sober" : "any")
                     }
                 }
-                Label {
-                    Layout.fillWidth: true
-                    visible: backend.clickTarget === "sober" && !backend.autoKeyAvailable
-                    text: qsTr("Sober-only clicking is paused because focus detection is unavailable.")
-                    color: win.amber
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
+                    }
                 }
             }
 
             // Auto Key settings
             Card {
+                Layout.fillHeight: true
                 visible: backend.mode === "key"
 
                 RowLayout {
@@ -1103,7 +1192,7 @@ ApplicationWindow {
                     Label {
                         text: qsTr("Auto Key")
                         color: win.fg
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
                     Badge {
@@ -1176,8 +1265,11 @@ ApplicationWindow {
                     }
                 }
 
+                Item { Layout.fillHeight: true }
+
                 Label {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 15
                     visible: backend.autoKeys.length === 0
                     text: qsTr("Use + to add a key.")
                     color: win.faint
@@ -1185,6 +1277,7 @@ ApplicationWindow {
                 }
                 Label {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 30
                     text: qsTr("One key per interval, only while Sober is focused.")
                     color: win.muted
                     font.pixelSize: 10
@@ -1192,6 +1285,7 @@ ApplicationWindow {
                 }
                 Label {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 15
                     visible: !backend.autoKeyAvailable
                     text: qsTr("Auto Key needs Hyprland or X11 focus detection.")
                     color: win.amber
@@ -1202,6 +1296,7 @@ ApplicationWindow {
 
             // Sequence settings
             Card {
+                Layout.fillHeight: true
                 visible: backend.mode === "sequence"
 
                 RowLayout {
@@ -1211,7 +1306,7 @@ ApplicationWindow {
                     Label {
                         text: qsTr("Click Sequence")
                         color: win.fg
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
                     Badge { badgeText: "" + backend.sequenceSteps.length }
@@ -1238,7 +1333,7 @@ ApplicationWindow {
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(seqList.implicitHeight, 248)
+                    Layout.fillHeight: true
                     contentWidth: width
                     contentHeight: seqList.implicitHeight
                     clip: true
@@ -1259,7 +1354,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 implicitHeight: stepCol.implicitHeight + 16
                                 color: win.raised
-                                radius: 8
+                                radius: 10
                                 border.width: 1
                                 border.color: win.line
 
@@ -1412,15 +1507,44 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
             }
+        }
 
-            // Shortcuts & feedback
+        // Settings view (opened from the gear in the header).
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 12
+            visible: win.settingsVisible
+
             Card {
+                Layout.fillHeight: true
+                Layout.preferredWidth: 330
+                Layout.minimumWidth: 330
+                Layout.maximumWidth: 330
+
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
                     Label {
-                        text: qsTr("Shortcuts")
+                        text: qsTr("Settings")
+                        color: win.fg
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                    }
+                    Item { Layout.fillWidth: true }
+                    TextButton {
+                        text: qsTr("Done")
+                        onClicked: win.settingsVisible = false
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        text: qsTr("Start/Stop Shortcut")
                         color: win.fg
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -1465,12 +1589,61 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
 
+                Divider { }
+
+                Label {
+                    text: qsTr("Feedback")
+                    color: win.fg
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Play a sound")
+                        color: win.muted
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
+                    Toggle {
+                        checked: backend.feedbackSound
+                        onClicked: backend.setFeedbackSound(!backend.feedbackSound)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Show a notification")
+                        color: win.muted
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
+                    Toggle {
+                        checked: backend.feedbackNotify
+                        onClicked: backend.setFeedbackNotify(!backend.feedbackNotify)
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("A short sound and/or desktop notification when automation starts or stops, so the shortcut confirms itself from any app.")
+                    color: win.muted
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+                Item { Layout.fillHeight: true }
+            }
+
+            Card {
+                Layout.fillHeight: true
+
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 7
                     visible: backend.mode === "clicker"
-
-                    Divider { }
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -1479,7 +1652,7 @@ ApplicationWindow {
                         Label {
                             text: qsTr("Custom Key Bindings")
                             color: win.fg
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }
                         Item { Layout.fillWidth: true }
@@ -1555,81 +1728,45 @@ ApplicationWindow {
 
                 Divider { }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Label {
-                        text: qsTr("Feedback")
-                        color: win.fg
-                        font.pixelSize: 11
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    Toggle {
-                        checked: backend.feedbackSound
-                        onClicked: backend.setFeedbackSound(!backend.feedbackSound)
-                    }
-                    Label { text: qsTr("Play a sound"); color: win.muted; font.pixelSize: 11 }
-                    Toggle {
-                        checked: backend.feedbackNotify
-                        onClicked: backend.setFeedbackNotify(!backend.feedbackNotify)
-                    }
-                    Label { text: qsTr("Show a notification"); color: win.muted; font.pixelSize: 11 }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("A short sound and/or desktop notification when automation starts or stops, so the shortcut confirms itself from any app.")
-                    color: win.muted
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                Label {
-                    Layout.fillWidth: true
-                    visible: backend.feedback.length > 0
-                    text: backend.feedback
-                    color: win.green
-                    font.pixelSize: 10
-                }
-            }
-
-            // Profile
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
-
                 Label {
                     text: qsTr("Profile")
-                    color: win.muted
-                    font.pixelSize: 11
+                    color: win.fg
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
                 }
-                StyledCombo {
+                RowLayout {
                     Layout.fillWidth: true
-                    model: backend.profiles
-                    currentIndex: Math.max(0, backend.profiles.indexOf(backend.activeProfile))
-                    onActivated: index => backend.selectProfile(model[index])
+                    spacing: 6
+
+                    StyledCombo {
+                        Layout.fillWidth: true
+                        model: backend.profiles
+                        currentIndex: Math.max(0, backend.profiles.indexOf(backend.activeProfile))
+                        onActivated: index => backend.selectProfile(model[index])
+                    }
+                    IconButton {
+                        text: "+"
+                        tip: qsTr("Create Profile")
+                        onClicked: { win.profileAction = "create"; profileNameField.text = ""; profileDialog.open() }
+                    }
+                    IconButton {
+                        text: "✎"
+                        tip: qsTr("Rename Profile")
+                        onClicked: { win.profileAction = "rename"; profileNameField.text = backend.activeProfile; profileDialog.open() }
+                    }
+                    IconButton {
+                        text: "⧉"
+                        tip: qsTr("Duplicate Profile")
+                        onClicked: { win.profileAction = "duplicate"; profileNameField.text = backend.activeProfile + " copy"; profileDialog.open() }
+                    }
+                    IconButton {
+                        text: "−"
+                        tip: qsTr("Delete Profile")
+                        enabled: backend.profiles.length > 1
+                        onClicked: deleteProfileDialog.open()
+                    }
                 }
-                IconButton {
-                    text: "+"
-                    tip: qsTr("Create Profile")
-                    onClicked: { win.profileAction = "create"; profileNameField.text = ""; profileDialog.open() }
-                }
-                IconButton {
-                    text: "✎"
-                    tip: qsTr("Rename Profile")
-                    onClicked: { win.profileAction = "rename"; profileNameField.text = backend.activeProfile; profileDialog.open() }
-                }
-                IconButton {
-                    text: "⧉"
-                    tip: qsTr("Duplicate Profile")
-                    onClicked: { win.profileAction = "duplicate"; profileNameField.text = backend.activeProfile + " copy"; profileDialog.open() }
-                }
-                IconButton {
-                    text: "−"
-                    tip: qsTr("Delete Profile")
-                    enabled: backend.profiles.length > 1
-                    onClicked: deleteProfileDialog.open()
-                }
+                Item { Layout.fillHeight: true }
             }
         }
     }
@@ -1644,7 +1781,7 @@ ApplicationWindow {
         anchors.centerIn: parent
 
         background: Rectangle {
-            color: win.raised
+            color: win.solidRaised
             radius: 10
             border.width: 1
             border.color: win.lineStrong
@@ -1683,7 +1820,7 @@ ApplicationWindow {
         anchors.centerIn: parent
 
         background: Rectangle {
-            color: win.raised
+            color: win.solidRaised
             radius: 10
             border.width: 1
             border.color: win.lineStrong
@@ -1713,7 +1850,7 @@ ApplicationWindow {
             anchors.centerIn: parent
             width: Math.min(300, parent.width - 56)
             implicitHeight: captureCol.implicitHeight + 36
-            color: win.surface
+            color: win.solidSurface
             radius: 12
             border.width: 1
             border.color: win.lineStrong
@@ -1849,7 +1986,7 @@ ApplicationWindow {
             anchors.centerIn: parent
             width: Math.min(308, parent.width - 56)
             implicitHeight: helpCol.implicitHeight + 36
-            color: win.surface
+            color: win.solidSurface
             radius: 12
             border.width: 1
             border.color: win.lineStrong

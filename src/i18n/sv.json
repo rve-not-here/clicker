@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Starta/stoppa-genväg",
   "Set Start/Stop Key": "Ange starta/stoppa-tangent",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Växlar det valda läget från valfri app, även när Clicker är minimerat.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Egna genvägar pausas i Auto Key-läget; Starta/stoppa och Nödstopp fungerar fortfarande.",
   "Press a single key to start or stop the selected mode from any app.": "Tryck på en tangent för att starta eller stoppa det valda läget från valfri app.",
   "That key cannot be used as a Start/Stop shortcut.": "Den tangenten kan inte användas som starta/stoppa-genväg.",
   "Start/Stop shortcut conflicts with another key binding.": "Starta/stoppa-genvägen krockar med en annan tangentbindning.",
   "Start/Stop shortcut registration failed: %1": "Det gick inte att registrera starta/stoppa-genvägen: %1",
   "Start/Stop shortcut saved.": "Starta/stoppa-genvägen har sparats.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Nödstoppstangenten krockar med starta/stoppa-genvägen.",
   "That key is reserved for the Start/Stop shortcut.": "Den tangenten är reserverad för starta/stoppa-genvägen.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

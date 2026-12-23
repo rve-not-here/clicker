@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Scorciatoia Avvia/Arresta",
   "Set Start/Stop Key": "Imposta tasto Avvia/Arresta",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Attiva o arresta la modalità selezionata da qualsiasi app, anche quando Clicker è ridotto a icona.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Le scorciatoie personalizzate sono sospese in modalità Auto Key; Avvia/Arresta e Arresto di emergenza continuano a funzionare.",
   "Press a single key to start or stop the selected mode from any app.": "Premi un singolo tasto per avviare o arrestare la modalità selezionata da qualsiasi app.",
   "That key cannot be used as a Start/Stop shortcut.": "Questo tasto non può essere usato come scorciatoia Avvia/Arresta.",
   "Start/Stop shortcut conflicts with another key binding.": "La scorciatoia Avvia/Arresta è in conflitto con un altro tasto assegnato.",
   "Start/Stop shortcut registration failed: %1": "Registrazione della scorciatoia Avvia/Arresta non riuscita: %1",
   "Start/Stop shortcut saved.": "Scorciatoia Avvia/Arresta salvata.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "Il tasto Arresto di emergenza è in conflitto con la scorciatoia Avvia/Arresta.",
   "That key is reserved for the Start/Stop shortcut.": "Questo tasto è riservato alla scorciatoia Avvia/Arresta.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

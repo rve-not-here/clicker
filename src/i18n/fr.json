@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Raccourci Démarrer/Arrêter",
   "Set Start/Stop Key": "Définir la touche Démarrer/Arrêter",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Bascule le mode sélectionné depuis n’importe quelle application, même lorsque Clicker est réduit.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Les raccourcis personnalisés sont suspendus en mode Auto-touche ; Démarrer/Arrêter et Arrêt d’urgence restent actifs.",
   "Press a single key to start or stop the selected mode from any app.": "Appuyez sur une touche pour démarrer ou arrêter le mode sélectionné depuis n’importe quelle application.",
   "That key cannot be used as a Start/Stop shortcut.": "Cette touche ne peut pas servir de raccourci Démarrer/Arrêter.",
   "Start/Stop shortcut conflicts with another key binding.": "Le raccourci Démarrer/Arrêter entre en conflit avec une autre affectation de touche.",
   "Start/Stop shortcut registration failed: %1": "Échec de l’enregistrement du raccourci Démarrer/Arrêter : %1",
   "Start/Stop shortcut saved.": "Raccourci Démarrer/Arrêter enregistré.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "La touche d’arrêt d’urgence entre en conflit avec le raccourci Démarrer/Arrêter.",
   "That key is reserved for the Start/Stop shortcut.": "Cette touche est réservée au raccourci Démarrer/Arrêter.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

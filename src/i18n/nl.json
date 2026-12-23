@@ -84,13 +84,11 @@
   "Start/Stop Shortcut": "Start/stop-sneltoets",
   "Set Start/Stop Key": "Start/stop-toets instellen",
   "Toggles the selected mode from any app, including while Clicker is minimized.": "Schakelt de geselecteerde modus vanuit elke app, ook wanneer Clicker is geminimaliseerd.",
-  "Custom shortcuts are paused in Auto Key mode; Start/Stop and Emergency Stop still work.": "Aangepaste sneltoetsen zijn gepauzeerd in Auto Key-modus; Start/Stop en Noodstop blijven werken.",
   "Press a single key to start or stop the selected mode from any app.": "Druk op één toets om de geselecteerde modus vanuit elke app te starten of stoppen.",
   "That key cannot be used as a Start/Stop shortcut.": "Die toets kan niet als start/stop-sneltoets worden gebruikt.",
   "Start/Stop shortcut conflicts with another key binding.": "De start/stop-sneltoets botst met een andere toetsbinding.",
   "Start/Stop shortcut registration failed: %1": "Registreren van start/stop-sneltoets mislukt: %1",
   "Start/Stop shortcut saved.": "Start/stop-sneltoets opgeslagen.",
-  "The Emergency Stop key conflicts with the Start/Stop shortcut.": "De Noodstop-toets botst met de start/stop-sneltoets.",
   "That key is reserved for the Start/Stop shortcut.": "Die toets is gereserveerd voor de start/stop-sneltoets.",
   "clicks": "clicks",
   "key presses": "key presses",
@@ -103,5 +101,7 @@
   "Press a single key to press at this step.": "Press a single key to press at this step.",
   "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.": "Custom shortcuts are paused in Auto Key mode; Start/Stop still works.",
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
-  "Start or stop (global)": "Start or stop (global)"
+  "Start or stop (global)": "Start or stop (global)",
+  "Settings": "Settings",
+  "Done": "Done"
 }

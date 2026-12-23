@@ -60,7 +60,6 @@ void printUsage() {
         << "  --toggle   start or stop the selected mode\n"
         << "  --start    start the selected mode\n"
         << "  --stop     stop the selected mode\n"
-        << "  --emergency-stop stop all automation and release virtual inputs\n"
         << "  --show     open the window, launching it if needed\n"
         << "  --status   print the running instance's state as JSON\n"
         << "  --help     show this help\n"
@@ -101,7 +100,7 @@ int main(int argc, char *argv[]) {
 
     // Control commands must work without a display, so they get a plain
     // QCoreApplication and never load QML.
-    for (const char *name : {"--toggle", "--start", "--stop", "--emergency-stop"}) {
+    for (const char *name : {"--toggle", "--start", "--stop"}) {
         const QString command = QString::fromLatin1(name);
         if (!arguments.contains(command))
             continue;
@@ -191,8 +190,6 @@ int main(int argc, char *argv[]) {
                     backend.start();
                 } else if (command == QStringLiteral("stop")) {
                     backend.stop();
-                } else if (command == QStringLiteral("emergency-stop")) {
-                    backend.emergencyStop();
                 } else if (command == QStringLiteral("show")) {
                     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
                         window->show();

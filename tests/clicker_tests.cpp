@@ -199,10 +199,10 @@ private slots:
     {
         QByteArray buffer;
         QString command;
-        QVERIFY(!takeIpcCommand(buffer, QByteArrayLiteral("emer"), &command));
+        QVERIFY(!takeIpcCommand(buffer, QByteArrayLiteral("tog"), &command));
         QCOMPARE(command, QString());
-        QVERIFY(takeIpcCommand(buffer, QByteArrayLiteral("gency-stop\n"), &command));
-        QCOMPARE(command, QStringLiteral("emergency-stop"));
+        QVERIFY(takeIpcCommand(buffer, QByteArrayLiteral("gle\n"), &command));
+        QCOMPARE(command, QStringLiteral("toggle"));
     }
 
     void soberTargetIsRejectedWithoutProductionFocusMonitor()
@@ -892,7 +892,7 @@ private slots:
         backend.stop();
     }
 
-    void emergencyStopStopsBothModesAndCanRestartManually()
+    void stopStopsClickingAndCanRestartManually()
     {
         QTemporaryDir dir;
         FakeSink clickSink;
@@ -908,18 +908,17 @@ private slots:
         backend.setInterval(5);
         backend.start();
         QTRY_VERIFY_WITH_TIMEOUT(clickSink.clicks > 0, 1000);
-        backend.emergencyStop();
+        backend.stop();
         QVERIFY(!backend.running());
         const int stoppedAt = clickSink.clicks;
         QTest::qWait(40);
         QCOMPARE(clickSink.clicks, stoppedAt);
-        QCOMPARE(backend.feedback(), QStringLiteral("Automation stopped"));
         backend.start();
         QVERIFY(backend.clicking());
         backend.stop();
     }
 
-    void emergencyStopStopsAutoKeyWhileFocused()
+    void stopStopsAutoKeyWhileFocused()
     {
         QTemporaryDir dir;
         FakeSink clickSink;
@@ -938,12 +937,11 @@ private slots:
         backend.setKeyInterval(5);
         backend.start();
         QTRY_VERIFY_WITH_TIMEOUT(keySink.presses > 0, 1000);
-        backend.emergencyStop();
+        backend.stop();
         QVERIFY(!backend.running());
         const int stoppedAt = keySink.presses;
         QTest::qWait(40);
         QCOMPARE(keySink.presses, stoppedAt);
-        QVERIFY(backend.feedback() == QStringLiteral("Automation stopped"));
     }
 
     void profilesAreIndependentAndSwitchingStopsAutomation()
