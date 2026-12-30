@@ -6,10 +6,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 780
-    height: 540
+    width: 720
+    height: 480
     minimumWidth: 480
-    minimumHeight: 420
+    minimumHeight: 380
     visible: true
     flags: Qt.Tool
     title: qsTr("Clicker")
@@ -44,7 +44,6 @@ ApplicationWindow {
     property int captureIndex: -1
     property string captureKind: "shortcut"
     property string profileAction: "create"
-    property bool settingsVisible: false
     property bool fieldFocused: intervalField.activeFocus || jitterField.activeFocus
                                 || limitField.activeFocus || delayField.activeFocus
                                 || keyIntervalField.activeFocus
@@ -192,7 +191,7 @@ ApplicationWindow {
         property int to: 60000
 
         implicitWidth: 58
-        implicitHeight: 28
+        implicitHeight: 24
         leftPadding: 8
         rightPadding: 8
         topPadding: 0
@@ -227,8 +226,8 @@ ApplicationWindow {
         id: control
         flat: true
         focusPolicy: Qt.NoFocus
-        implicitWidth: 26
-        implicitHeight: 26
+        implicitWidth: 24
+        implicitHeight: 24
         padding: 0
         property string tip: ""
         scale: pressed && enabled ? 0.92 : 1.0
@@ -259,7 +258,7 @@ ApplicationWindow {
         id: control
         flat: true
         focusPolicy: Qt.NoFocus
-        implicitHeight: 26
+        implicitHeight: 24
         leftPadding: 8
         rightPadding: 8
         topPadding: 0
@@ -286,7 +285,7 @@ ApplicationWindow {
     component AddButton: Button {
         id: control
         focusPolicy: Qt.NoFocus
-        implicitHeight: 30
+        implicitHeight: 26
         padding: 0
         scale: pressed && enabled ? 0.985 : 1.0
 
@@ -315,23 +314,23 @@ ApplicationWindow {
         property bool checked: false
         signal clicked
 
-        implicitWidth: 30
-        implicitHeight: 18
+        implicitWidth: 28
+        implicitHeight: 16
 
         Rectangle {
             anchors.fill: parent
-            radius: 9
+            radius: 8
             color: control.checked ? theme.accent : (area.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.10))
             border.width: 1
             border.color: control.checked ? theme.accent : win.lineStrong
             Behavior on color { ColorAnimation { duration: win.reducedMotion ? 0 : 130 } }
         }
         Rectangle {
-            width: 14
-            height: 14
-            radius: 7
+            width: 12
+            height: 12
+            radius: 6
             y: 2
-            x: control.checked ? control.width - 16 : 2
+            x: control.checked ? control.width - 14 : 2
             color: control.checked ? theme.accentForeground : win.muted
             Behavior on x { NumberAnimation { duration: win.reducedMotion ? 0 : 140; easing.type: Easing.OutCubic } }
         }
@@ -348,7 +347,7 @@ ApplicationWindow {
         id: cap
         property string capText: ""
         implicitWidth: Math.max(22, capLabel.implicitWidth + 12)
-        implicitHeight: 20
+        implicitHeight: 18
         radius: 5
         color: win.raised
         border.width: 1
@@ -371,7 +370,7 @@ ApplicationWindow {
         property bool highlighted: false
 
         Layout.fillWidth: true
-        implicitHeight: 28
+        implicitHeight: 24
         color: win.inset
         radius: 6
         border.width: 1
@@ -406,7 +405,7 @@ ApplicationWindow {
         id: badge
         property string badgeText: ""
         implicitWidth: badgeLabel.implicitWidth + 14
-        implicitHeight: 18
+        implicitHeight: 16
         radius: 9
         color: win.inset
         border.width: 1
@@ -427,7 +426,7 @@ ApplicationWindow {
         default property alias content: cardCol.data
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        implicitHeight: cardCol.implicitHeight + 28
+        implicitHeight: cardCol.implicitHeight + 20
         color: win.surface
         radius: win.cardRadius
         border.width: 1
@@ -436,8 +435,8 @@ ApplicationWindow {
         ColumnLayout {
             id: cardCol
             anchors.fill: parent
-            anchors.margins: 14
-            spacing: 8
+            anchors.margins: 10
+            spacing: 6
         }
     }
 
@@ -460,7 +459,7 @@ ApplicationWindow {
         property int currentIndex: 0
         signal activated(int index)
 
-        implicitHeight: 32
+        implicitHeight: 28
         color: win.inset
         radius: 9
         border.width: 1
@@ -519,7 +518,7 @@ ApplicationWindow {
 
     component StyledCombo: ComboBox {
         id: combo
-        implicitHeight: 28
+        implicitHeight: 24
         font.pixelSize: 12
 
         background: Rectangle {
@@ -603,10 +602,9 @@ ApplicationWindow {
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
-        enabled: win.capturing || win.settingsVisible
+        enabled: win.capturing
         onActivated: {
             win.cancelCapture()
-            win.settingsVisible = false
         }
     }
 
@@ -640,8 +638,8 @@ ApplicationWindow {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
+        anchors.margins: 12
+        spacing: 10
 
         // Header
         RowLayout {
@@ -649,8 +647,8 @@ ApplicationWindow {
             spacing: 8
 
             Rectangle {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                Layout.preferredWidth: 24
+                Layout.preferredHeight: 24
                 radius: 7
                 color: theme.accent
 
@@ -676,21 +674,10 @@ ApplicationWindow {
             Label {
                 text: qsTr("Clicker")
                 color: win.fg
-                font.pixelSize: 15
+                font.pixelSize: 14
                 font.weight: Font.DemiBold
             }
             Item { Layout.fillWidth: true }
-            IconButton {
-                text: "⚙"
-                tip: qsTr("Settings")
-                visible: !win.settingsVisible
-                onClicked: win.settingsVisible = true
-            }
-            TextButton {
-                text: qsTr("Done")
-                visible: win.settingsVisible
-                onClicked: win.settingsVisible = false
-            }
         }
 
         // Error banner
@@ -730,12 +717,11 @@ ApplicationWindow {
             }
         }
 
-        // Main view: control column + mode settings column. Wide windows
-        // show both columns; narrow ones stack them and scroll the page.
+        // Main view: control column + one settings pane. Wide windows show
+        // both columns; narrow ones stack them and scroll the page.
         Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: !win.settingsVisible
             contentWidth: width
             contentHeight: Math.max(height, mainGrid.implicitHeight)
             clip: true
@@ -746,22 +732,23 @@ ApplicationWindow {
             GridLayout {
                 id: mainGrid
                 width: parent.width
-                height: win.width >= 700 ? Math.max(parent.height, implicitHeight) : implicitHeight
-                columns: win.width >= 700 ? 2 : 1
+                height: win.width >= 640 ? Math.max(parent.height, implicitHeight) : implicitHeight
+                columns: win.width >= 640 ? 2 : 1
                 rowSpacing: 12
                 columnSpacing: 12
 
+
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredWidth: win.width >= 700 ? 292 : 0
-                Layout.minimumWidth: win.width >= 700 ? 292 : 0
-                Layout.maximumWidth: win.width >= 700 ? 292 : 16777215
+                Layout.preferredWidth: win.width >= 640 ? 252 : 0
+                Layout.minimumWidth: win.width >= 640 ? 252 : 0
+                Layout.maximumWidth: win.width >= 640 ? 252 : 16777215
                 Layout.fillHeight: true
                 spacing: 10
 
                 Segmented {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: 30
                     options: [qsTr("Auto Clicker"), qsTr("Auto Key"), qsTr("Sequence")]
                     currentIndex: backend.mode === "key" ? 1 : backend.mode === "sequence" ? 2 : 0
                     onActivated: index => backend.setMode(["clicker", "key", "sequence"][index])
@@ -771,7 +758,7 @@ ApplicationWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    implicitHeight: heroCol.implicitHeight + 32
+                    implicitHeight: heroCol.implicitHeight + 24
                     color: win.surface
                     radius: win.cardRadius
                     border.width: 1
@@ -782,8 +769,8 @@ ApplicationWindow {
                     ColumnLayout {
                         id: heroCol
                         anchors.fill: parent
-                        anchors.margins: 16
-                        spacing: 8
+                        anchors.margins: 12
+                        spacing: 6
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -829,7 +816,7 @@ ApplicationWindow {
                                 id: counterLabel
                                 text: win.countValue.toLocaleString(Qt.locale(), 'f', 0)
                                 color: win.fg
-                                font.pixelSize: 42
+                                font.pixelSize: 34
                                 font.weight: Font.DemiBold
                                 transformOrigin: Item.Center
                             }
@@ -891,7 +878,7 @@ ApplicationWindow {
                         Button {
                             id: startButton
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 48
+                            Layout.preferredHeight: 42
                             focusPolicy: Qt.NoFocus
                             padding: 0
                             enabled: win.canStart
@@ -934,7 +921,7 @@ ApplicationWindow {
                                     text: win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
                                                    : qsTr("Start")
                                     color: startButton.labelColor
-                                    font.pixelSize: 15
+                                    font.pixelSize: 14
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -951,31 +938,33 @@ ApplicationWindow {
                     }
                 }
             }
-
-            // Auto Clicker settings
             Card {
                 Layout.fillHeight: true
-                visible: backend.mode === "clicker"
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: win.width >= 700
-                    Layout.preferredHeight: win.width < 700 ? clickerCol.implicitHeight : 0
+                    Layout.fillHeight: win.width >= 640
+                    Layout.preferredHeight: win.width < 640 ? paneCol.implicitHeight : 0
                     contentWidth: width
-                    contentHeight: clickerCol.implicitHeight
+                    contentHeight: paneCol.implicitHeight
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
                     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                     ColumnLayout {
-                        id: clickerCol
+                        id: paneCol
                         width: parent.width
-                        spacing: 8
+                        spacing: 10
 
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: backend.mode === "clicker"
+                spacing: 6
                         GridLayout {
                             Layout.fillWidth: true
-                            columns: win.width >= 730 ? 2 : 1
+                            columns: win.width >= 680 ? 2 : 1
                             rowSpacing: 8
                             columnSpacing: 18
 
@@ -1034,7 +1023,7 @@ ApplicationWindow {
                             Segmented {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 0
-                                Layout.preferredHeight: 28
+                                Layout.preferredHeight: 24
                                 radius: 7
                                 options: [qsTr("Left"), qsTr("Right"), qsTr("Middle")]
                                 currentIndex: backend.button === "left" ? 0 : backend.button === "right" ? 1 : 2
@@ -1158,15 +1147,12 @@ ApplicationWindow {
                         onActivated: backend.setClickTarget(index === 1 ? "sober" : "any")
                     }
                 }
-                    }
-                }
             }
 
-            // Auto Key settings
-            Card {
-                Layout.fillHeight: true
+            ColumnLayout {
+                Layout.fillWidth: true
                 visible: backend.mode === "key"
-
+                spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -1276,11 +1262,10 @@ ApplicationWindow {
                 }
             }
 
-            // Sequence settings
-            Card {
-                Layout.fillHeight: true
+            ColumnLayout {
+                Layout.fillWidth: true
                 visible: backend.mode === "sequence"
-
+                spacing: 6
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -1315,8 +1300,7 @@ ApplicationWindow {
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.fillHeight: win.width >= 700
-                    Layout.preferredHeight: win.width < 700 ? Math.min(seqList.implicitHeight, 248) : 0
+                    Layout.preferredHeight: Math.min(seqList.implicitHeight, 240)
                     contentWidth: width
                     contentHeight: seqList.implicitHeight
                     clip: true
@@ -1490,52 +1474,10 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
             }
-            }
-        }
 
-        // Settings view (opened from the gear in the header).
-        Flickable {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            visible: win.settingsVisible
-            contentWidth: width
-            contentHeight: Math.max(height, settingsGrid.implicitHeight)
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
+            Divider { }
 
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-            GridLayout {
-                id: settingsGrid
-                width: parent.width
-                height: win.width >= 700 ? Math.max(parent.height, implicitHeight) : implicitHeight
-                columns: win.width >= 700 ? 2 : 1
-                rowSpacing: 12
-                columnSpacing: 12
-
-            Card {
-                Layout.fillHeight: true
-                Layout.preferredWidth: win.width >= 700 ? 330 : 0
-                Layout.minimumWidth: win.width >= 700 ? 330 : 0
-                Layout.maximumWidth: win.width >= 700 ? 330 : 16777215
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Label {
-                        text: qsTr("Settings")
-                        color: win.fg
-                        font.pixelSize: 15
-                        font.weight: Font.DemiBold
-                    }
-                    Item { Layout.fillWidth: true }
-                    TextButton {
-                        text: qsTr("Done")
-                        onClicked: win.settingsVisible = false
-                    }
-                }
-
+            ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -1585,57 +1527,7 @@ ApplicationWindow {
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap
                 }
-
-                Divider { }
-
-                Label {
-                    text: qsTr("Feedback")
-                    color: win.fg
-                    font.pixelSize: 12
-                    font.weight: Font.DemiBold
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Label {
-                        text: qsTr("Play a sound")
-                        color: win.muted
-                        font.pixelSize: 12
-                        Layout.fillWidth: true
-                    }
-                    Toggle {
-                        checked: backend.feedbackSound
-                        onClicked: backend.setFeedbackSound(!backend.feedbackSound)
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Label {
-                        text: qsTr("Show a notification")
-                        color: win.muted
-                        font.pixelSize: 12
-                        Layout.fillWidth: true
-                    }
-                    Toggle {
-                        checked: backend.feedbackNotify
-                        onClicked: backend.setFeedbackNotify(!backend.feedbackNotify)
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    text: qsTr("A short sound and/or desktop notification when automation starts or stops, so the shortcut confirms itself from any app.")
-                    color: win.muted
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
-                Item { Layout.fillHeight: true }
             }
-
-            Card {
-                Layout.fillHeight: true
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -1723,8 +1615,57 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                 }
 
-                Divider { }
+            Divider { }
 
+            ColumnLayout {
+                Label {
+                    text: qsTr("Feedback")
+                    color: win.fg
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Play a sound")
+                        color: win.muted
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
+                    Toggle {
+                        checked: backend.feedbackSound
+                        onClicked: backend.setFeedbackSound(!backend.feedbackSound)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Show a notification")
+                        color: win.muted
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
+                    Toggle {
+                        checked: backend.feedbackNotify
+                        onClicked: backend.setFeedbackNotify(!backend.feedbackNotify)
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("A short sound and/or desktop notification when automation starts or stops, so the shortcut confirms itself from any app.")
+                    color: win.muted
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            Divider { }
+
+            ColumnLayout {
                 Label {
                     text: qsTr("Profile")
                     color: win.fg
@@ -1763,11 +1704,14 @@ ApplicationWindow {
                         onClicked: deleteProfileDialog.open()
                     }
                 }
-                Item { Layout.fillHeight: true }
+            }
+                    }
+                }
             }
             }
         }
     }
+
 
     Dialog {
         id: profileDialog

@@ -25,7 +25,7 @@ Key only types while Sober/Roblox is focused.
 - One **Start/Stop** action: the main button (accent **Start**, red **Stop**
   while running) and a customizable global shortcut (F11 by default) toggle
   the selected mode from any app, including while the window is minimized.
-  The shortcut is rebound in Settings.
+  The shortcut is rebound in the pane's Start/Stop Shortcut section.
 - A compact floating window, centered instead of tiled on Hyprland.
 - Remembers its settings in `~/.config/clicker/config.json`.
 - Follows the Omarchy theme and its language setting.
@@ -102,14 +102,15 @@ After installing, unplug and replug nothing — just log out and back in, or run
 
 Launch Clicker from the app launcher, or run `clicker`. It opens as a compact
 floating window centered on the screen: a landscape two-column window,
-780×540 by default (control column on the left, the selected mode's settings
+720×480 by default (control column on the left, the selected mode's settings
 on the right). Choose the mode in the left column's switch, then click
 **Start** or press **Space** to run it. Click **Stop** or press **Space**
 again to stop it. Switching modes stops the previous mode before the other
-can start. Shortcut bindings, start/stop feedback, and profiles live in
-**Settings** (the gear in the header), not on the main screen.
+can start. Everything else — the mode's own settings, the Start/Stop
+shortcut, custom bindings, feedback, and profiles — lives in the single
+settings pane beside the controls; scroll it when the window is short.
 
-The window can be resized down to 480×420; below 700 px wide the columns stack vertically and the page scrolls.
+The window can be resized down to 480×380; below 640 px wide the columns stack vertically and the page scrolls.
 
 #### Auto Clicker
 
@@ -118,7 +119,7 @@ limit or leave it unlimited. **Delay** adds a countdown before the first click;
 the window shows the remaining seconds, and **Cancel** (or **Space**) stops
 the countdown.
 
-The **Start/Stop Shortcut** (in Settings; the gear in the header) defaults
+The **Start/Stop Shortcut** (in the settings pane) defaults
 to **F11** and toggles the selected mode, even when Clicker is minimized. It
 can be rebound or disabled, and the key is persisted; a key already used by
 another binding is rejected so registrations never collide.
