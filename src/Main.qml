@@ -284,12 +284,16 @@ ApplicationWindow {
 
     component AddButton: Button {
         id: control
+        property string tip: ""
         focusPolicy: Qt.NoFocus
         implicitHeight: 26
         padding: 0
         scale: pressed && enabled ? 0.985 : 1.0
 
         Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
+        ToolTip.visible: hovered && tip.length > 0 && enabled
+        ToolTip.delay: 400
+        ToolTip.text: tip
 
         background: Rectangle {
             radius: 7
@@ -456,6 +460,7 @@ ApplicationWindow {
     component Segmented: Rectangle {
         id: seg
         property var options: []
+        property var tips: []
         property int currentIndex: 0
         signal activated(int index)
 
@@ -500,6 +505,9 @@ ApplicationWindow {
                     property bool isCurrent: index === seg.currentIndex
 
                     onClicked: seg.activated(index)
+                    ToolTip.visible: hovered && index < seg.tips.length && seg.tips[index].length > 0
+                    ToolTip.delay: 400
+                    ToolTip.text: index < seg.tips.length ? seg.tips[index] : ""
 
                     background: Item {}
                     contentItem: Text {
@@ -583,6 +591,17 @@ ApplicationWindow {
                 color: comboItem.highlighted ? win.raised : "transparent"
             }
             highlighted: combo.highlightedIndex === index
+        }
+    }
+
+    component ThinScrollBar: ScrollBar {
+        implicitWidth: 6
+        policy: ScrollBar.AsNeeded
+        background: Item {}
+        contentItem: Rectangle {
+            implicitWidth: 6
+            radius: 3
+            color: win.lineStrong
         }
     }
 
@@ -727,11 +746,11 @@ ApplicationWindow {
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.vertical: ThinScrollBar { }
 
             GridLayout {
                 id: mainGrid
-                width: parent.width
+                width: parent.width - (win.width < 640 ? 12 : 0)
                 height: win.width >= 640 ? Math.max(parent.height, implicitHeight) : implicitHeight
                 columns: win.width >= 640 ? 2 : 1
                 rowSpacing: 12
@@ -750,6 +769,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     options: [qsTr("Auto Clicker"), qsTr("Auto Key"), qsTr("Sequence")]
+                    tips: [qsTr("Clicks the mouse on an interval"), qsTr("Presses keys in Sober"), qsTr("Runs click and key steps in order")]
                     currentIndex: backend.mode === "key" ? 1 : backend.mode === "sequence" ? 2 : 0
                     onActivated: index => backend.setMode(["clicker", "key", "sequence"][index])
                 }
@@ -793,7 +813,7 @@ ApplicationWindow {
                             Label {
                                 text: win.statusText
                                 color: win.statusColor
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 font.weight: Font.DemiBold
 
                                 Behavior on color { ColorAnimation { duration: 180 } }
@@ -802,7 +822,7 @@ ApplicationWindow {
                             Label {
                                 text: win.summaryText
                                 color: win.faint
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                             }
                         }
 
@@ -816,16 +836,16 @@ ApplicationWindow {
                                 id: counterLabel
                                 text: win.countValue.toLocaleString(Qt.locale(), 'f', 0)
                                 color: win.fg
-                                font.pixelSize: 34
+                                font.pixelSize: 26
                                 font.weight: Font.DemiBold
                                 transformOrigin: Item.Center
                             }
                             Label {
                                 text: win.countCaption
                                 color: win.faint
-                                font.pixelSize: 12
+                                font.pixelSize: 11
                                 Layout.alignment: Qt.AlignBottom
-                                bottomPadding: 8
+                                bottomPadding: 6
                             }
                         }
 
@@ -873,18 +893,22 @@ ApplicationWindow {
                             }
                         }
 
-                        Item { Layout.fillHeight: true }
+                        Item { Layout.preferredHeight: 6 }
 
                         Button {
                             id: startButton
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 42
+                            Layout.preferredHeight: 36
                             focusPolicy: Qt.NoFocus
                             padding: 0
                             enabled: win.canStart
                             opacity: enabled ? 1 : 0.55
                             scale: pressed && enabled ? 0.985 : 1.0
                             onClicked: backend.toggle()
+                            ToolTip.visible: hovered
+                            ToolTip.delay: 400
+                            ToolTip.text: enabled ? (win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop")) : qsTr("Start"))
+                                                  : (backend.mode === "key" ? qsTr("Use + to add a key.") : qsTr("Use + to add a step."))
 
                             Behavior on scale { NumberAnimation { duration: win.reducedMotion ? 0 : 90; easing.type: Easing.OutCubic } }
 
@@ -914,14 +938,14 @@ ApplicationWindow {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: win.busy ? "■" : "▶"
                                     color: startButton.labelColor
-                                    font.pixelSize: 12
+                                    font.pixelSize: 11
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: win.busy ? (backend.starting ? qsTr("Cancel") : qsTr("Stop"))
                                                    : qsTr("Start")
                                     color: startButton.labelColor
-                                    font.pixelSize: 14
+                                    font.pixelSize: 13
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -950,11 +974,11 @@ ApplicationWindow {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    ScrollBar.vertical: ThinScrollBar { }
 
                     ColumnLayout {
                         id: paneCol
-                        width: parent.width
+                        width: parent.width - 12
                         spacing: 10
 
 
@@ -1012,6 +1036,10 @@ ApplicationWindow {
                                 text: "±"
                                 color: win.faint
                                 font.pixelSize: 12
+                                ToolTip.visible: jitterHover.hovered
+                                ToolTip.delay: 400
+                                ToolTip.text: qsTr("Random extra delay")
+                                HoverHandler { id: jitterHover }
                             }
                         }
 
@@ -1226,6 +1254,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     visible: backend.autoKeys.length < 3
                     text: "+  " + qsTr("Add Key")
+                    tip: qsTr("Add Key")
                     onClicked: {
                         var index = backend.addAutoKey()
                         if (index >= 0)
@@ -1307,11 +1336,11 @@ ApplicationWindow {
                     boundsBehavior: Flickable.StopAtBounds
                     visible: backend.sequenceSteps.length > 0
 
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    ScrollBar.vertical: ThinScrollBar { }
 
                     ColumnLayout {
                         id: seqList
-                        width: parent.width
+                        width: parent.width - 10
                         spacing: 6
 
                         Repeater {
@@ -1456,6 +1485,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     enabled: backend.sequenceSteps.length < 50
                     text: "+  " + qsTr("Add Step")
+                    tip: qsTr("Add Step")
                     onClicked: backend.addSequenceStep()
                 }
 

@@ -103,5 +103,8 @@
   "Custom shortcuts are paused in Sequence mode; Start/Stop still works.": "Custom shortcuts are paused in Sequence mode; Start/Stop still works.",
   "Start or stop (global)": "Start or stop (global)",
   "Settings": "Settings",
-  "Done": "Done"
+  "Done": "Done",
+  "Clicks the mouse on an interval": "Clicks the mouse on an interval",
+  "Presses keys in Sober": "Presses keys in Sober",
+  "Runs click and key steps in order": "Runs click and key steps in order"
 }
